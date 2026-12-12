@@ -1,0 +1,11 @@
+[package]
+name = "hookrelay-sdk"
+version = "1.0.0"
+edition = "2021"
+description = "Rust receiver SDK for HookRelay webhooks"
+license = "MIT"
+rust-version = "1.75"
+
+[dependencies]
+
+[dev-dependencies]

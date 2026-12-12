@@ -1,0 +1,14 @@
+#!/usr/bin/env php
+<?php
+
+use App\Console\WebhookCli;
+use Illuminate\Contracts\Console\Kernel;
+
+require __DIR__.'/../vendor/autoload.php';
+
+$app = require_once __DIR__.'/../bootstrap/app.php';
+
+$kernel = $app->make(Kernel::class);
+$kernel->bootstrap();
+
+exit((new WebhookCli($app))->run(array_values($argv)));

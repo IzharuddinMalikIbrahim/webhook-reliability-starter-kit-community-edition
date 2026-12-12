@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: 'SFMono-Regular', ui-monospace, 'Cascadia Code', 'Liberation Mono', Menlo, monospace;
+}
+
+@layer base {
+    ::selection {
+        background-color: rgb(99 102 241 / 0.35);
+        color: white;
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: rgb(51 65 85) transparent;
+    }
+
+    *::-webkit-scrollbar {
+        height: 8px;
+        width: 8px;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        background-color: rgb(51 65 85);
+        border-radius: 9999px;
+    }
+}
