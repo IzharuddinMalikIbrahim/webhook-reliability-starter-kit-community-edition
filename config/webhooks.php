@@ -75,11 +75,6 @@ return [
         'max_concurrent_requests' => (int) env('WEBHOOK_MAX_CONCURRENT_REQUESTS', 10),
     ],
 
-    'circuit_breaker' => [
-        'failure_threshold' => (int) env('WEBHOOK_CIRCUIT_FAILURE_THRESHOLD', 5),
-        'cooldown_seconds' => (int) env('WEBHOOK_CIRCUIT_COOLDOWN', 60),
-    ],
-
     'ordering' => [
         'default_key_path' => env('WEBHOOK_ORDERING_KEY_PATH', 'data.order_id'),
         'fallback_key_paths' => ['data.order_id', 'data.order.id', 'data.payment_id', 'data.id'],
@@ -136,25 +131,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | OpenTelemetry
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, the application exports OTLP/HTTP JSON spans (ingest,
-    | queue publish, delivery, HTTP request, retry) to the configured
-    | collector. Disabled by default; trace ids are still recorded for
-    | correlation and used to propagate `traceparent` headers.
-    |
-    */
-
-    'telemetry' => [
-        'enabled' => (bool) env('WEBHOOK_TELEMETRY_ENABLED', false),
-        'endpoint' => env('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT', env('OTEL_EXPORTER_OTLP_ENDPOINT')),
-        'service_name' => env('OTEL_SERVICE_NAME', 'hookrelay'),
-        'timeout_seconds' => (int) env('WEBHOOK_TELEMETRY_TIMEOUT', 2),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Endpoint health scoring
     |--------------------------------------------------------------------------
     |
@@ -167,36 +143,11 @@ return [
         'latency_target_ms' => (int) env('WEBHOOK_HEALTH_LATENCY_TARGET', 500),
         'latency_ceiling_ms' => (int) env('WEBHOOK_HEALTH_LATENCY_CEILING', 5000),
         'weights' => [
-            'success_rate' => 45,
-            'latency' => 20,
-            'circuit' => 15,
+            'success_rate' => 55,
+            'latency' => 25,
             'dead_letters' => 10,
             'retries' => 10,
         ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Usage quotas
-    |--------------------------------------------------------------------------
-    |
-    | Per-tenant limits. Null means unlimited. Quotas are evaluated per
-    | calendar month against the `usage_counters` table.
-    |
-    */
-
-    'quotas' => [
-        'monthly_events' => env('WEBHOOK_MONTHLY_EVENT_QUOTA'),
-        'monthly_deliveries' => env('WEBHOOK_MONTHLY_DELIVERY_QUOTA'),
-        'max_projects' => env('WEBHOOK_MAX_PROJECTS'),
-        'max_members' => env('WEBHOOK_MAX_MEMBERS'),
-        'max_endpoints' => env('WEBHOOK_MAX_ENDPOINTS'),
-        'warning_percent' => (int) env('WEBHOOK_QUOTA_WARNING_PERCENT', 80),
-    ],
-
-    'alerts' => [
-        'enabled' => (bool) env('WEBHOOK_ALERTS_ENABLED', true),
-        'default_cooldown_minutes' => (int) env('WEBHOOK_ALERT_COOLDOWN', 30),
     ],
 
 ];

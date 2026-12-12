@@ -6,11 +6,9 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * Move any pre-existing single-tenant data into a default organization and
-     * project, and grant every existing user ownership of that organization.
-     *
-     * Fresh installs (empty tables) are skipped; the seeder provisions demo
-     * organizations and projects instead.
+     * Move any pre-existing single-tenant data into the default workspace and
+     * project. Fresh installs (empty tables) are skipped; the seeder provisions
+     * the demo workspace and project instead.
      */
     public function up(): void
     {
@@ -25,9 +23,9 @@ return new class extends Migration
         $now = now();
 
         $organizationId = DB::table('organizations')->insertGetId([
-            'name' => 'Default Organization',
+            'name' => 'Default Workspace',
             'slug' => 'default',
-            'description' => 'Created automatically while upgrading to multi-tenancy.',
+            'description' => 'Created automatically to hold webhook data from before the workspace split.',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -36,7 +34,7 @@ return new class extends Migration
             'organization_id' => $organizationId,
             'name' => 'Default Project',
             'slug' => 'default',
-            'description' => 'Holds all webhook data that existed before multi-tenancy.',
+            'description' => 'Holds all webhook data that existed before the workspace split.',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -50,23 +48,6 @@ return new class extends Migration
             'dead_letter_entries',
         ] as $table) {
             DB::table($table)->whereNull('project_id')->update(['project_id' => $projectId]);
-        }
-
-        foreach (DB::table('users')->pluck('id') as $userId) {
-            $exists = DB::table('organization_user')
-                ->where('organization_id', $organizationId)
-                ->where('user_id', $userId)
-                ->exists();
-
-            if (! $exists) {
-                DB::table('organization_user')->insert([
-                    'organization_id' => $organizationId,
-                    'user_id' => $userId,
-                    'role' => 'owner',
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
         }
     }
 

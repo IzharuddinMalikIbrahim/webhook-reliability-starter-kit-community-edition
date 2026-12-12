@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\CircuitState;
 use App\Enums\DeliveryStatus;
 use App\Enums\WebhookEventStatus;
 use App\Models\Delivery;
@@ -65,7 +64,6 @@ class HealthMetricsService
             'in_flight' => $this->queues->globalInFlightCount(),
             'queue_depth' => $this->queues->jobsPendingCount(),
             'workers_online' => $this->queues->activeWorkers()->count(),
-            'open_circuits' => Endpoint::query()->where('circuit_state', CircuitState::Open->value)->count(),
             'timeline' => $this->timeline($start, $window, $attempts),
             'endpoints' => $this->endpointHealth($start),
             'generated_at' => now(),
@@ -191,8 +189,6 @@ class HealthMetricsService
                     'success_rate' => $finished > 0 ? round(($succeeded / $finished) * 100, 1) : null,
                     'avg_latency_ms' => $durations->isEmpty() ? 0 : (int) round($durations->avg()),
                     'p95_latency_ms' => $this->percentile($durations->all(), 0.95),
-                    'circuit_state' => $endpoint->circuit_state,
-                    'cooldown_remaining' => $endpoint->cooldownRemainingSeconds(),
                     'queue' => $endpoint->queueName(),
                     'health_score' => $endpoint->health_score,
                     'health_grade' => $endpoint->health_grade,

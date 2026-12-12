@@ -2,26 +2,20 @@
 
 namespace Database\Seeders;
 
-use App\Enums\CircuitState;
 use App\Enums\DeliveryStatus;
-use App\Enums\OrganizationRole;
 use App\Enums\QueuePriority;
 use App\Enums\WebhookEventStatus;
-use App\Models\ApiKey;
 use App\Models\DeadLetterEntry;
 use App\Models\Delivery;
 use App\Models\DeliveryAttempt;
 use App\Models\Endpoint;
-use App\Models\Organization;
-use App\Models\Project;
 use App\Models\QueueControl;
 use App\Models\QueueWorkerHeartbeat;
 use App\Models\Source;
-use App\Models\UsageCounter;
-use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Services\DeadLetterService;
 use App\Services\EndpointHealthService;
+use App\Support\DefaultTenant;
 use App\Support\TenantContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -31,35 +25,19 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $organization = Organization::query()->create([
-            'name' => 'Acme Commerce',
-            'slug' => 'acme',
-            'description' => 'Primary demo organization with production webhook traffic.',
-            'monthly_event_quota' => 5000,
-            'monthly_delivery_quota' => 20000,
-        ]);
+        [$organization, $project] = DefaultTenant::ensure();
 
-        $project = Project::query()->create([
-            'organization_id' => $organization->id,
+        $organization->forceFill([
+            'name' => 'HookRelay Demo',
+            'description' => 'Demo workspace with production-shaped webhook traffic.',
+        ])->save();
+
+        $project->forceFill([
             'name' => 'Production',
-            'slug' => 'production',
             'description' => 'Live payment and fulfillment integrations.',
-        ]);
+        ])->save();
 
-        app(TenantContext::class)->set($organization, $project, OrganizationRole::Owner);
-
-        User::query()->each(function (User $user) use ($organization): void {
-            $organization->members()->syncWithoutDetaching([
-                $user->id => ['role' => OrganizationRole::Owner->value],
-            ]);
-        });
-
-        ApiKey::generate($organization, $project, User::query()->first(), 'Production API key', ['events:read', 'events:write']);
-
-        [$legacyKey] = ApiKey::generate($organization, $project, User::query()->first(), 'Legacy integration key');
-        $legacyKey->revoke();
-
-        $this->seedSecondOrganization();
+        app(TenantContext::class)->set($organization, $project);
 
         $sources = [
             Source::query()->create([
@@ -106,8 +84,6 @@ class DemoDataSeeder extends Seeder
                 'queue_priority' => QueuePriority::High,
                 'max_requests_per_second' => 20,
                 'max_concurrent_requests' => 8,
-                'circuit_failure_threshold' => 4,
-                'circuit_cooldown_seconds' => 45,
                 'ordering_enabled' => true,
                 'ordering_key_path' => 'data.order_id',
                 'is_active' => true,
@@ -125,12 +101,6 @@ class DemoDataSeeder extends Seeder
                 'queue_priority' => QueuePriority::Normal,
                 'max_requests_per_second' => 5,
                 'max_concurrent_requests' => 3,
-                'circuit_failure_threshold' => 5,
-                'circuit_cooldown_seconds' => 90,
-                'circuit_state' => CircuitState::Open,
-                'consecutive_failures' => 6,
-                'circuit_opened_at' => now()->subMinutes(3),
-                'cooldown_until' => now()->addMinutes(2),
                 'ordering_enabled' => true,
                 'ordering_key_path' => 'data.order_id',
                 'is_active' => true,
@@ -147,8 +117,6 @@ class DemoDataSeeder extends Seeder
                 'queue_priority' => QueuePriority::Low,
                 'max_requests_per_second' => 3,
                 'max_concurrent_requests' => 2,
-                'circuit_failure_threshold' => 3,
-                'circuit_cooldown_seconds' => 30,
                 'is_active' => true,
                 'last_failure_at' => now()->subHours(1),
             ]),
@@ -253,139 +221,17 @@ class DemoDataSeeder extends Seeder
         $this->seedOrderedChain($sources[1], $endpoints);
         $this->seedDeadLetters();
         $this->seedQueueState();
-        $this->seedAlertsHealthAndUsage($organization);
+        $this->seedHealthScores();
     }
 
     /**
-     * Seed alert rules/channels, endpoint health scores, and usage counters.
+     * Recompute the demo endpoint health scores.
      */
-    private function seedAlertsHealthAndUsage(Organization $organization): void
+    private function seedHealthScores(): void
     {
-        $organization->alertChannels()->create([
-            'name' => 'Ops log',
-            'type' => 'log',
-            'config' => null,
-            'is_active' => true,
-        ]);
-
-        $organization->alertRules()->create([
-            'name' => 'Failed delivery rate above 40%',
-            'metric' => 'failure_rate',
-            'comparison' => 'gte',
-            'threshold' => 40,
-            'window' => '24h',
-            'severity' => 'warning',
-            'cooldown_minutes' => 30,
-            'is_active' => true,
-        ]);
-
-        $organization->alertRules()->create([
-            'name' => 'Quota usage above 80%',
-            'metric' => 'quota_percent',
-            'comparison' => 'gte',
-            'threshold' => 80,
-            'severity' => 'info',
-            'cooldown_minutes' => 120,
-            'is_active' => true,
-        ]);
-
-        foreach (Project::withoutGlobalScopes()->get() as $project) {
-            $counter = UsageCounter::forProject($project->organization_id, $project->id);
-
-            $counter->forceFill([
-                'events_count' => WebhookEvent::withoutGlobalScope('project')->where('project_id', $project->id)->count(),
-                'deliveries_count' => Delivery::withoutGlobalScope('project')->where('project_id', $project->id)->count(),
-                'dlq_count' => DeadLetterEntry::withoutGlobalScope('project')->where('project_id', $project->id)->count(),
-            ])->save();
-        }
-
         Endpoint::withoutGlobalScope('project')->get()->each(function (Endpoint $endpoint): void {
             app(EndpointHealthService::class)->persist($endpoint);
         });
-    }
-
-    /**
-     * Create a second organization and project so tenant isolation is visible in
-     * the demo without mixing data into the primary project.
-     */
-    private function seedSecondOrganization(): void
-    {
-        $organization = Organization::query()->create([
-            'name' => 'Globex Labs',
-            'slug' => 'globex',
-            'description' => 'Secondary demo organization used to show tenant isolation.',
-        ]);
-
-        $project = Project::query()->create([
-            'organization_id' => $organization->id,
-            'name' => 'Sandbox',
-            'slug' => 'sandbox',
-            'description' => 'Isolated sandbox project with its own sources and endpoints.',
-        ]);
-
-        $viewer = User::query()->firstOrCreate(
-            ['email' => 'viewer@hookrelay.test'],
-            [
-                'name' => 'Globex Viewer',
-                'password' => bcrypt('password'),
-                'email_verified_at' => now(),
-            ],
-        );
-
-        $organization->members()->syncWithoutDetaching([
-            $viewer->id => ['role' => OrganizationRole::Viewer->value],
-        ]);
-
-        $source = Source::query()->create([
-            'project_id' => $project->id,
-            'name' => 'Globex Warehouse',
-            'slug' => 'globex-warehouse',
-            'provider' => 'internal',
-            'description' => 'Sandbox inventory events for the secondary organization.',
-            'secret' => 'whsec_demo_globex_7b3e1a9c5d2f8e6a',
-            'signature_header' => 'X-Webhook-Signature',
-            'is_active' => true,
-        ]);
-
-        $endpoint = Endpoint::query()->create([
-            'project_id' => $project->id,
-            'name' => 'Globex Listener',
-            'url' => 'https://httpbin.org/post',
-            'description' => 'Sandbox receiver for the secondary organization.',
-            'secret' => 'whsec_demo_globex_endpoint_4e8a2c6b1d9f7a3e',
-            'event_types' => null,
-            'max_attempts' => 5,
-            'timeout_seconds' => 10,
-            'is_active' => true,
-        ]);
-
-        $event = WebhookEvent::query()->create([
-            'project_id' => $project->id,
-            'uuid' => (string) Str::uuid(),
-            'source_id' => $source->id,
-            'event_type' => 'inventory.updated',
-            'idempotency_key' => 'evt_globex_'.Str::lower(Str::random(10)),
-            'payload' => [
-                'id' => 'evt_globex_demo',
-                'type' => 'inventory.updated',
-                'data' => ['sku' => 'SKU-1001', 'quantity' => 42],
-            ],
-            'headers' => ['content-type' => 'application/json'],
-            'signature_valid' => true,
-            'status' => WebhookEventStatus::Received,
-            'ip_address' => '10.0.0.10',
-        ]);
-
-        Delivery::query()->create([
-            'project_id' => $project->id,
-            'uuid' => (string) Str::uuid(),
-            'webhook_event_id' => $event->id,
-            'endpoint_id' => $endpoint->id,
-            'status' => DeliveryStatus::Pending,
-            'attempt_count' => 0,
-            'max_attempts' => $endpoint->max_attempts,
-            'next_attempt_at' => now(),
-        ]);
     }
 
     /**

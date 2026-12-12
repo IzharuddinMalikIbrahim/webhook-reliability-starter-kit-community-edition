@@ -9,8 +9,6 @@ use Illuminate\Support\Str;
 
 class DeadLetterService
 {
-    public function __construct(private readonly UsageQuotaService $quota) {}
-
     public function capture(Delivery $delivery, ?DeadLetterErrorType $type = null, ?string $message = null): ?DeadLetterEntry
     {
         $delivery->loadMissing(['event', 'endpoint']);
@@ -48,10 +46,6 @@ class DeadLetterService
                 'resolved_at' => null,
             ],
         );
-
-        if ($entry->wasRecentlyCreated && $delivery->project !== null) {
-            $this->quota->recordDeadLetter($delivery->project);
-        }
 
         return $entry;
     }

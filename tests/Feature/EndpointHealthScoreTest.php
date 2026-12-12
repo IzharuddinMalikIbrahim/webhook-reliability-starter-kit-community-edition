@@ -2,16 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Enums\CircuitState;
 use App\Enums\DeadLetterErrorType;
 use App\Enums\DeliveryStatus;
-use App\Enums\OrganizationRole;
 use App\Models\DeadLetterEntry;
 use App\Models\Delivery;
 use App\Models\DeliveryAttempt;
 use App\Models\Endpoint;
-use App\Models\Organization;
-use App\Models\Project;
 use App\Models\Source;
 use App\Models\User;
 use App\Models\WebhookEvent;
@@ -52,12 +48,9 @@ class EndpointHealthScoreTest extends TestCase
         $this->assertSame('success_rate', array_key_first($health['factors']));
     }
 
-    public function test_failures_dead_letters_and_an_open_circuit_lower_the_score(): void
+    public function test_failures_and_dead_letters_lower_the_score(): void
     {
-        [, $endpoint] = $this->endpoint([
-            'circuit_state' => CircuitState::Open,
-            'consecutive_failures' => 6,
-        ]);
+        [, $endpoint] = $this->endpoint();
 
         $event = WebhookEvent::factory()->create(['project_id' => $endpoint->project_id]);
         $source = Source::factory()->create(['project_id' => $endpoint->project_id]);
@@ -130,15 +123,9 @@ class EndpointHealthScoreTest extends TestCase
      */
     private function endpoint(array $attributes = []): array
     {
-        $organization = Organization::factory()->create();
-        $project = Project::factory()->create(['organization_id' => $organization->id]);
-
         $user = User::factory()->create();
-        $organization->members()->attach($user->id, ['role' => OrganizationRole::Owner->value]);
 
-        $endpoint = Endpoint::factory()->create(array_merge([
-            'project_id' => $project->id,
-        ], $attributes));
+        $endpoint = Endpoint::factory()->create($attributes);
 
         return [$user, $endpoint];
     }

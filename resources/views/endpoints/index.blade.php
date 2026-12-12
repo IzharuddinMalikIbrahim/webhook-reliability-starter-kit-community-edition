@@ -61,10 +61,6 @@
                                     @else
                                         <span class="rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-medium text-slate-400 ring-1 ring-inset ring-slate-500/20">Paused</span>
                                     @endif
-                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset {{ $endpoint->circuit_state->badgeClasses() }}">
-                                        <span class="size-1.5 rounded-full {{ $endpoint->circuit_state->dotClasses() }}"></span>
-                                        {{ $endpoint->circuit_state->label() }}
-                                    </span>
                                 </td>
                                 <td class="px-4 py-4">
                                     @php

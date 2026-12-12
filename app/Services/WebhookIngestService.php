@@ -7,10 +7,8 @@ use App\Enums\WebhookEventStatus;
 use App\Jobs\DeliverWebhook;
 use App\Models\Delivery;
 use App\Models\Endpoint;
-use App\Models\Project;
 use App\Models\Source;
 use App\Models\WebhookEvent;
-use App\Support\Telemetry\Telemetry;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +19,6 @@ class WebhookIngestService
 {
     public function __construct(
         private readonly OrderingService $ordering,
-        private readonly UsageQuotaService $quota,
-        private readonly Telemetry $telemetry,
     ) {}
 
     /**
@@ -36,7 +32,6 @@ class WebhookIngestService
         ?string $signature = null,
         ?string $ipAddress = null,
         bool $simulated = false,
-        ?string $traceId = null,
     ): array {
         $payload = json_decode($rawPayload, true);
 
@@ -60,7 +55,6 @@ class WebhookIngestService
                 $signature,
                 $ipAddress,
                 $simulated,
-                $traceId,
             ): array {
                 $existing = WebhookEvent::query()
                     ->where('source_id', $source->id)
@@ -77,15 +71,8 @@ class WebhookIngestService
                     return [$existing, true];
                 }
 
-                $project = $source->project;
-
-                if ($project !== null) {
-                    $this->quota->ensureCanIngest($project);
-                }
-
                 $event = WebhookEvent::query()->create([
                     'project_id' => $source->project_id,
-                    'trace_id' => $traceId,
                     'uuid' => (string) Str::uuid(),
                     'source_id' => $source->id,
                     'event_type' => $eventType,
@@ -130,10 +117,6 @@ class WebhookIngestService
                     ? WebhookEventStatus::Processing
                     : WebhookEventStatus::Received,
             ])->save();
-
-            if ($event->project !== null) {
-                $this->quota->recordEvent($event->project);
-            }
         }
 
         $source->forceFill(['last_event_at' => now()])->save();
@@ -162,21 +145,13 @@ class WebhookIngestService
             ->active()
             ->get();
 
-        $project = $event->project;
-        $remaining = $this->remainingDeliveries($project);
-
         foreach ($endpoints as $endpoint) {
             if (! $endpoint->subscribesTo($event->event_type)) {
                 continue;
             }
 
-            if ($remaining !== null && $dispatched >= $remaining) {
-                break;
-            }
-
             $delivery = Delivery::query()->create([
                 'project_id' => $event->project_id,
-                'trace_id' => $event->trace_id,
                 'uuid' => (string) Str::uuid(),
                 'webhook_event_id' => $event->id,
                 'endpoint_id' => $endpoint->id,
@@ -188,34 +163,13 @@ class WebhookIngestService
             ]);
 
             if ($this->ordering->refreshChain($delivery)) {
-                $this->telemetry->measure('webhook.queue.publish', [
-                    'messaging.system' => 'laravel',
-                    'messaging.destination' => $endpoint->queueName(),
-                    'hookrelay.delivery.uuid' => $delivery->uuid,
-                ], static fn () => DeliverWebhook::dispatch($delivery));
+                DeliverWebhook::dispatch($delivery);
             }
 
             $dispatched++;
         }
 
-        if ($project !== null && $dispatched > 0) {
-            $this->quota->recordDeliveries($project, $dispatched);
-        }
-
         return $dispatched;
-    }
-
-    private function remainingDeliveries(?Project $project): ?int
-    {
-        $quota = $project?->organization?->monthly_delivery_quota;
-
-        if ($project === null || $quota === null) {
-            return null;
-        }
-
-        $used = $this->quota->organizationUsage($project->organization)['deliveries_count'];
-
-        return max(0, $quota - $used);
     }
 
     /**

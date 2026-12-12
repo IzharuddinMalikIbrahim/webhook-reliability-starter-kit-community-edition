@@ -25,7 +25,6 @@
                 ['label' => 'Deliveries', 'route' => 'deliveries.index', 'match' => 'deliveries.*', 'icon' => 'send'],
                 ['label' => 'Dead letters', 'route' => 'dead-letters.index', 'match' => 'dead-letters.*', 'icon' => 'inbox'],
                 ['label' => 'Monitoring', 'route' => 'monitoring.index', 'match' => 'monitoring.*', 'icon' => 'alert'],
-                ['label' => 'Alerts', 'route' => 'alerts.index', 'match' => 'alerts.*', 'icon' => 'shield'],
                 ['label' => 'Queues', 'route' => 'queue.index', 'match' => 'queue.*', 'icon' => 'clock'],
             ];
 
@@ -33,7 +32,6 @@
                 ['label' => 'Sources', 'route' => 'sources.index', 'match' => 'sources.*', 'icon' => 'inbox'],
                 ['label' => 'Endpoints', 'route' => 'endpoints.index', 'match' => 'endpoints.*', 'icon' => 'broadcast'],
                 ['label' => 'Simulator', 'route' => 'simulator.index', 'match' => 'simulator.*', 'icon' => 'bolt'],
-                ['label' => 'Organization', 'route' => 'organization.show', 'match' => 'organization.*', 'icon' => 'shield'],
                 ['label' => 'Docs', 'route' => 'docs', 'match' => 'docs', 'icon' => 'book'],
             ];
 
@@ -44,12 +42,10 @@
                 request()->routeIs('deliveries.*') => 'Deliveries',
                 request()->routeIs('dead-letters.*') => 'Dead letter queue',
                 request()->routeIs('monitoring.*') => 'Monitoring',
-                request()->routeIs('alerts.*') => 'Alert management',
                 request()->routeIs('queue.*') => 'Queues & workers',
                 request()->routeIs('sources.*') => 'Sources',
                 request()->routeIs('endpoints.*') => 'Endpoints',
                 request()->routeIs('simulator.*') => 'Webhook simulator',
-                request()->routeIs('organization.*') => 'Organization',
                 request()->routeIs('docs') => 'Docs',
                 default => 'Overview',
             };
@@ -148,22 +144,6 @@
                         </div>
 
                         <div class="flex items-center gap-2">
-                            @if (isset($tenantOrganization, $tenantProject))
-                                <form method="POST" action="{{ route('tenant.switch') }}" class="hidden items-center gap-2 md:flex">
-                                    @csrf
-                                    <label for="tenant-switcher" class="sr-only">Switch organization and project</label>
-                                    <select id="tenant-switcher" name="tenant" onchange="this.form.submit()"
-                                            class="max-w-56 rounded-lg border border-white/10 bg-slate-900/70 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-400 focus:outline-none">
-                                        @foreach (($tenantSwitcherPairs ?? collect()) as $pair)
-                                            <option value="{{ $pair['value'] }}" @selected($pair['value'] === $tenantOrganization->id.':'.$tenantProject->id)>{{ $pair['label'] }}</option>
-                                        @endforeach
-                                    </select>
-                                    <noscript><button type="submit" class="rounded-lg border border-white/10 px-2 py-1 text-xs text-slate-300">Switch</button></noscript>
-                                </form>
-                                <span class="hidden rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset lg:inline-flex {{ $tenantRole?->badgeClasses() }}">
-                                    {{ $tenantRole?->label() ?? 'No role' }}
-                                </span>
-                            @endif
                             <span class="hidden items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 sm:inline-flex">
                                 <span class="size-1.5 rounded-full bg-emerald-400"></span>
                                 {{ app()->environment() }}

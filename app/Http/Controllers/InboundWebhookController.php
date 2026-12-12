@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\QuotaExceededException;
 use App\Models\Source;
 use App\Services\SignatureService;
 use App\Services\WebhookIngestService;
-use App\Support\Telemetry\Telemetry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -19,7 +17,6 @@ class InboundWebhookController extends Controller
         Source $source,
         SignatureService $signatures,
         WebhookIngestService $ingest,
-        Telemetry $telemetry,
     ): JsonResponse {
         if (! $source->is_active) {
             return response()->json([
@@ -42,13 +39,6 @@ class InboundWebhookController extends Controller
             ], 401);
         }
 
-        $incoming = $telemetry->extractTraceparent($request->header('traceparent'));
-        $span = $telemetry->startSpan('webhook.ingest', [
-            'hookrelay.source' => $source->slug,
-            'hookrelay.project_id' => $source->project_id,
-            'http.request.method' => 'POST',
-        ], $incoming['trace_id'] ?? null, $incoming['span_id'] ?? null);
-
         try {
             $result = $ingest->ingest(
                 $source,
@@ -56,21 +46,8 @@ class InboundWebhookController extends Controller
                 $request->headers->all(),
                 $signature,
                 $request->ip(),
-                false,
-                $span->traceId,
             );
-        } catch (QuotaExceededException $exception) {
-            $span->setError($exception->getMessage());
-            $telemetry->finish($span);
-
-            return response()->json([
-                'message' => $exception->getMessage(),
-                'quota' => $exception->quotaType,
-            ], 429);
         } catch (ValidationException $exception) {
-            $span->setError('Invalid payload');
-            $telemetry->finish($span);
-
             return response()->json([
                 'message' => 'The webhook payload is invalid.',
                 'errors' => $exception->errors(),
@@ -78,8 +55,6 @@ class InboundWebhookController extends Controller
         }
 
         $event = $result['event'];
-        $span->setAttribute('hookrelay.event_id', $event->uuid)->setOk();
-        $telemetry->finish($span);
 
         return response()->json([
             'received' => true,
@@ -90,7 +65,6 @@ class InboundWebhookController extends Controller
                 'status' => $event->status->value,
             ],
             'deliveries_queued' => $result['deliveries'],
-            'trace_id' => $span->traceId,
         ], $result['duplicate'] ? 200 : 202);
     }
 }

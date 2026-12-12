@@ -76,11 +76,10 @@
         <x-ui.stat-card label="P95 latency" :value="number_format($metrics['p95_latency_ms']).' ms'" :hint="'P99: '.number_format($metrics['p99_latency_ms']).' ms'" icon="clock" tone="amber" />
     </div>
 
-    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <x-ui.stat-card label="Pending events" :value="number_format($metrics['pending_events'])" hint="Events still processing fan-out" icon="inbox" tone="indigo" />
         <x-ui.stat-card label="Retry rate" :value="number_format($metrics['retry_rate'], 1).'%'" :hint="number_format($metrics['retried_deliveries']).' deliveries retried'" icon="refresh" tone="amber" />
         <x-ui.stat-card label="Queue depth" :value="number_format($metrics['queue_depth'])" :hint="number_format($metrics['in_flight']).' in flight · '.number_format($metrics['workers_online']).' workers online'" icon="clock" tone="sky" />
-        <x-ui.stat-card label="Open circuit breakers" :value="number_format($metrics['open_circuits'])" hint="Endpoints cooling down" icon="alert" :tone="$metrics['open_circuits'] > 0 ? 'rose' : 'emerald'" />
     </div>
 
     <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -159,7 +158,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 px-6 py-4">
             <div>
                 <h2 class="text-base font-semibold text-white">Endpoint health</h2>
-                <p class="mt-0.5 text-xs text-slate-500">Per-destination success rate, latency, queue, and circuit breaker state.</p>
+                <p class="mt-0.5 text-xs text-slate-500">Per-destination success rate, latency, queue, and health score.</p>
             </div>
             <a href="{{ route('endpoints.index') }}" class="text-xs font-medium text-indigo-300 transition hover:text-indigo-200">Manage endpoints</a>
         </div>
@@ -179,7 +178,6 @@
                             <th class="px-4 py-3 font-medium">Avg / P95</th>
                             <th class="px-4 py-3 font-medium">Delivered / failed</th>
                             <th class="px-4 py-3 font-medium">Score</th>
-                            <th class="px-6 py-3 text-right font-medium">Circuit</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5">
@@ -204,15 +202,6 @@
                                         <span class="ml-1 text-[10px] text-slate-500">{{ $row['health_grade'] }}</span>
                                     @else
                                         <span class="text-xs text-slate-500">—</span>
-                                    @endif
-                                </td>
-                                <td class="px-6 py-4 text-right">
-                                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium ring-1 ring-inset {{ $row['circuit_state']->badgeClasses() }}">
-                                        <span class="size-1.5 rounded-full {{ $row['circuit_state']->dotClasses() }}"></span>
-                                        {{ $row['circuit_state']->label() }}
-                                    </span>
-                                    @if ($row['cooldown_remaining'] > 0)
-                                        <span class="mt-1 block text-[10px] text-amber-300">{{ $row['cooldown_remaining'] }}s cooldown</span>
                                     @endif
                                 </td>
                             </tr>

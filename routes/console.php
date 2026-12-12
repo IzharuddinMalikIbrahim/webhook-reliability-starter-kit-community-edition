@@ -19,7 +19,3 @@ Schedule::command('webhooks:recover-stale')
 Schedule::command('webhooks:score-endpoints')
     ->everyFiveMinutes()
     ->withoutOverlapping();
-
-Schedule::command('webhooks:evaluate-alerts')
-    ->everyFiveMinutes()
-    ->withoutOverlapping();

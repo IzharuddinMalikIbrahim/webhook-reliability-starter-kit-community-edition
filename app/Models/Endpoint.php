@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\CircuitState;
 use App\Enums\QueuePriority;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,12 +30,6 @@ class Endpoint extends Model
         'queue_priority',
         'max_requests_per_second',
         'max_concurrent_requests',
-        'circuit_failure_threshold',
-        'circuit_cooldown_seconds',
-        'circuit_state',
-        'consecutive_failures',
-        'circuit_opened_at',
-        'cooldown_until',
         'ordering_enabled',
         'ordering_key_path',
         'is_active',
@@ -67,12 +60,6 @@ class Endpoint extends Model
             'queue_priority' => QueuePriority::class,
             'max_requests_per_second' => 'integer',
             'max_concurrent_requests' => 'integer',
-            'circuit_failure_threshold' => 'integer',
-            'circuit_cooldown_seconds' => 'integer',
-            'circuit_state' => CircuitState::class,
-            'consecutive_failures' => 'integer',
-            'circuit_opened_at' => 'datetime',
-            'cooldown_until' => 'datetime',
             'ordering_enabled' => 'boolean',
             'is_active' => 'boolean',
             'last_success_at' => 'datetime',
@@ -117,29 +104,9 @@ class Endpoint extends Model
         return ($this->queue_priority ?? QueuePriority::Normal)->queueName();
     }
 
-    public function isCoolingDown(): bool
-    {
-        return $this->cooldown_until !== null && $this->cooldown_until->isFuture();
-    }
-
-    public function cooldownRemainingSeconds(): int
-    {
-        if (! $this->isCoolingDown()) {
-            return 0;
-        }
-
-        return max(0, (int) now()->diffInSeconds($this->cooldown_until, false));
-    }
-
     #[Scope]
     protected function active(Builder $query): Builder
     {
         return $query->where('is_active', true);
-    }
-
-    #[Scope]
-    protected function circuitOpen(Builder $query): Builder
-    {
-        return $query->where('circuit_state', CircuitState::Open->value);
     }
 }

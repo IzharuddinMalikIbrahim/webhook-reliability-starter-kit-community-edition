@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use App\Support\DefaultTenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
+/**
+ * The workspace that owns projects.
+ *
+ * The Community Edition runs as a single workspace; it is never shown in the
+ * UI and always resolves through {@see DefaultTenant}.
+ */
 class Organization extends Model
 {
     use HasFactory;
@@ -19,26 +25,7 @@ class Organization extends Model
         'name',
         'slug',
         'description',
-        'monthly_event_quota',
-        'monthly_delivery_quota',
-        'max_projects',
-        'max_members',
-        'max_endpoints',
     ];
-
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'monthly_event_quota' => 'integer',
-            'monthly_delivery_quota' => 'integer',
-            'max_projects' => 'integer',
-            'max_members' => 'integer',
-            'max_endpoints' => 'integer',
-        ];
-    }
 
     public function getRouteKeyName(): string
     {
@@ -50,41 +37,9 @@ class Organization extends Model
         return $this->hasMany(Project::class);
     }
 
-    public function members(): BelongsToMany
-    {
-        return $this->belongsToMany(User::class)
-            ->withPivot('role')
-            ->withTimestamps();
-    }
-
-    public function apiKeys(): HasMany
-    {
-        return $this->hasMany(ApiKey::class);
-    }
-
-    public function usageCounters(): HasMany
-    {
-        return $this->hasMany(UsageCounter::class);
-    }
-
-    public function alertChannels(): HasMany
-    {
-        return $this->hasMany(AlertChannel::class);
-    }
-
-    public function alertRules(): HasMany
-    {
-        return $this->hasMany(AlertRule::class);
-    }
-
-    public function alertNotifications(): HasMany
-    {
-        return $this->hasMany(AlertNotification::class);
-    }
-
     public static function generateUniqueSlug(string $name): string
     {
-        $base = Str::slug($name) ?: 'organization';
+        $base = Str::slug($name) ?: 'workspace';
         $slug = $base;
         $suffix = 2;
 

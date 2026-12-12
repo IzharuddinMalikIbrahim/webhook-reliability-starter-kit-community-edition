@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use App\Enums\OrganizationRole;
-use App\Enums\Permission;
 use App\Models\Organization;
 use App\Models\Project;
 
@@ -13,13 +11,10 @@ class TenantContext
 
     private ?Project $project = null;
 
-    private ?OrganizationRole $role = null;
-
-    public function set(?Organization $organization, ?Project $project, ?OrganizationRole $role = null): void
+    public function set(?Organization $organization, ?Project $project): void
     {
         $this->organization = $organization;
         $this->project = $project;
-        $this->role = $role;
     }
 
     public function organization(): ?Organization
@@ -30,11 +25,6 @@ class TenantContext
     public function project(): ?Project
     {
         return $this->project;
-    }
-
-    public function role(): ?OrganizationRole
-    {
-        return $this->role;
     }
 
     public function organizationId(): ?int
@@ -57,23 +47,9 @@ class TenantContext
         return $this->organizationId() !== null;
     }
 
-    public function can(Permission $permission): bool
-    {
-        if ($this->role === null) {
-            return false;
-        }
-
-        if ($permission === Permission::View) {
-            return true;
-        }
-
-        return $this->role->can($permission);
-    }
-
     public function flush(): void
     {
         $this->organization = null;
         $this->project = null;
-        $this->role = null;
     }
 }

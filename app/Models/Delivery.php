@@ -21,7 +21,6 @@ class Delivery extends Model
      */
     protected $fillable = [
         'project_id',
-        'trace_id',
         'uuid',
         'webhook_event_id',
         'endpoint_id',

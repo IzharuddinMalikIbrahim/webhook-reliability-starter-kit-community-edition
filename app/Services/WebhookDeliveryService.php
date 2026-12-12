@@ -9,7 +9,6 @@ use App\Models\Delivery;
 use App\Models\DeliveryAttempt;
 use App\Models\Endpoint;
 use App\Models\WebhookEvent;
-use App\Support\Telemetry\Telemetry;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
@@ -22,7 +21,6 @@ class WebhookDeliveryService
         private readonly EndpointGuardService $guards,
         private readonly DeadLetterService $deadLetters,
         private readonly OrderingService $ordering,
-        private readonly Telemetry $telemetry,
     ) {}
 
     /**
@@ -89,16 +87,6 @@ class WebhookDeliveryService
             'X-Webhook-Signature' => $signature,
         ];
 
-        $span = $this->telemetry->startSpan('webhook.delivery.http', [
-            'hookrelay.delivery.uuid' => $delivery->uuid,
-            'hookrelay.endpoint' => $endpoint->name,
-            'hookrelay.attempt' => $attemptNumber,
-            'http.request.method' => 'POST',
-            'server.address' => $endpoint->url,
-        ], $delivery->trace_id);
-
-        $headers['traceparent'] = $span->traceparent();
-
         $startedAt = hrtime(true);
         $response = null;
         $exception = null;
@@ -125,17 +113,8 @@ class WebhookDeliveryService
             default => null,
         };
 
-        if ($successful) {
-            $span->setAttribute('http.response.status_code', $response?->status())->setOk();
-        } else {
-            $span->setError($errorMessage ?? 'Delivery failed');
-        }
-
-        $this->telemetry->finish($span);
-
         DeliveryAttempt::query()->create([
             'project_id' => $delivery->project_id,
-            'trace_id' => $delivery->trace_id,
             'delivery_id' => $delivery->id,
             'attempt_number' => $attemptNumber,
             'request_headers' => $headers,
@@ -164,7 +143,6 @@ class WebhookDeliveryService
             ])->save();
 
             $endpoint->forceFill(['last_success_at' => now()])->save();
-            $this->guards->recordSuccess($endpoint);
             $this->deadLetters->resolveForDelivery($delivery);
             $this->syncEventStatus($event);
             $this->ordering->releaseNext($delivery);
@@ -188,7 +166,6 @@ class WebhookDeliveryService
         ])->save();
 
         $endpoint->forceFill(['last_failure_at' => now()])->save();
-        $this->guards->recordFailure($endpoint);
         $this->syncEventStatus($event);
 
         if ($canRetry) {

@@ -30,8 +30,6 @@ class StoreEndpointRequest extends FormRequest
             'queue_priority' => ['required', Rule::enum(QueuePriority::class)],
             'max_requests_per_second' => ['required', 'integer', 'min:1', 'max:1000'],
             'max_concurrent_requests' => ['required', 'integer', 'min:1', 'max:100'],
-            'circuit_failure_threshold' => ['required', 'integer', 'min:1', 'max:100'],
-            'circuit_cooldown_seconds' => ['required', 'integer', 'min:5', 'max:86400'],
             'ordering_enabled' => ['boolean'],
             'ordering_key_path' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.]+$/'],
             'is_active' => ['boolean'],
@@ -51,8 +49,6 @@ class StoreEndpointRequest extends FormRequest
                 : QueuePriority::Normal->value,
             'max_requests_per_second' => $this->input('max_requests_per_second') ?: config('webhooks.rate_limit.max_requests_per_second', 10),
             'max_concurrent_requests' => $this->input('max_concurrent_requests') ?: config('webhooks.rate_limit.max_concurrent_requests', 10),
-            'circuit_failure_threshold' => $this->input('circuit_failure_threshold') ?: config('webhooks.circuit_breaker.failure_threshold', 5),
-            'circuit_cooldown_seconds' => $this->input('circuit_cooldown_seconds') ?: config('webhooks.circuit_breaker.cooldown_seconds', 60),
             'ordering_enabled' => $this->boolean('ordering_enabled'),
             'ordering_key_path' => filled($this->input('ordering_key_path'))
                 ? trim((string) $this->input('ordering_key_path'))

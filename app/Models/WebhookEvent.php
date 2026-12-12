@@ -19,7 +19,6 @@ class WebhookEvent extends Model
      */
     protected $fillable = [
         'project_id',
-        'trace_id',
         'uuid',
         'source_id',
         'event_type',

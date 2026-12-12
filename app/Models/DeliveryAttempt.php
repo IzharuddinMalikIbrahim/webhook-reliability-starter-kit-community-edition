@@ -16,7 +16,6 @@ class DeliveryAttempt extends Model
      */
     protected $fillable = [
         'project_id',
-        'trace_id',
         'delivery_id',
         'attempt_number',
         'request_headers',

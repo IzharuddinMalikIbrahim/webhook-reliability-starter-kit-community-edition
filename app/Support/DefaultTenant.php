@@ -6,17 +6,16 @@ use App\Models\Organization;
 use App\Models\Project;
 
 /**
- * The canonical fallback tenant.
+ * The single workspace used by the Community Edition.
  *
- * Used to attach single-tenant data during local/testing bootstraps and as the
- * default project for model factories, so existing tests keep working while
- * still exercising real project scoping.
+ * Used to resolve the active workspace and project for every request and as the
+ * default project for model factories, so all data lives in the same workspace.
  */
 class DefaultTenant
 {
-    public const ORGANIZATION_SLUG = 'default-organization';
+    public const ORGANIZATION_SLUG = 'default';
 
-    public const PROJECT_SLUG = 'default-project';
+    public const PROJECT_SLUG = 'default';
 
     /**
      * @return array{0: Organization, 1: Project}
@@ -26,8 +25,8 @@ class DefaultTenant
         $organization = Organization::query()->firstOrCreate(
             ['slug' => self::ORGANIZATION_SLUG],
             [
-                'name' => 'Default Organization',
-                'description' => 'Fallback organization for local development and tests.',
+                'name' => 'Default Workspace',
+                'description' => 'The workspace that owns your webhook projects.',
             ],
         );
 
@@ -35,7 +34,7 @@ class DefaultTenant
             ['organization_id' => $organization->id, 'slug' => self::PROJECT_SLUG],
             [
                 'name' => 'Default Project',
-                'description' => 'Fallback project for local development and tests.',
+                'description' => 'Holds this workspace’s sources, endpoints, events, and deliveries.',
             ],
         );
 

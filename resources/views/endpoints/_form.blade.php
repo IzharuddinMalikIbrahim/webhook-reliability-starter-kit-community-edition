@@ -62,7 +62,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h3 class="text-sm font-semibold text-white">Queue & rate controls</h3>
-                <p class="mt-0.5 text-[11px] text-slate-500">Isolate this endpoint on its own queue and protect it with a circuit breaker.</p>
+                <p class="mt-0.5 text-[11px] text-slate-500">Isolate this endpoint on its own queue and cap its request rate.</p>
             </div>
             <span class="rounded-full bg-indigo-400/10 px-2.5 py-1 text-[10px] font-medium text-indigo-200 ring-1 ring-inset ring-indigo-400/20">Reliability</span>
         </div>
@@ -101,22 +101,6 @@
                        value="{{ old('max_concurrent_requests', $endpoint->max_concurrent_requests ?? config('webhooks.rate_limit.max_concurrent_requests')) }}"
                        class="{{ $inputClass }} @error('max_concurrent_requests') border-rose-400/60 @enderror">
                 <p class="mt-1 text-[11px] text-slate-500">Excess work is deferred with backpressure instead of overloading the endpoint.</p>
-            </div>
-
-            <div>
-                <label for="circuit_failure_threshold" class="block text-xs font-medium text-slate-300">Circuit failure threshold</label>
-                <input id="circuit_failure_threshold" name="circuit_failure_threshold" type="number" min="1" max="100" required
-                       value="{{ old('circuit_failure_threshold', $endpoint->circuit_failure_threshold ?? config('webhooks.circuit_breaker.failure_threshold')) }}"
-                       class="{{ $inputClass }} @error('circuit_failure_threshold') border-rose-400/60 @enderror">
-                <p class="mt-1 text-[11px] text-slate-500">Consecutive failures before the circuit opens.</p>
-            </div>
-
-            <div>
-                <label for="circuit_cooldown_seconds" class="block text-xs font-medium text-slate-300">Circuit cooldown (seconds)</label>
-                <input id="circuit_cooldown_seconds" name="circuit_cooldown_seconds" type="number" min="5" max="86400" required
-                       value="{{ old('circuit_cooldown_seconds', $endpoint->circuit_cooldown_seconds ?? config('webhooks.circuit_breaker.cooldown_seconds')) }}"
-                       class="{{ $inputClass }} @error('circuit_cooldown_seconds') border-rose-400/60 @enderror">
-                <p class="mt-1 text-[11px] text-slate-500">While open, deliveries wait for the cooldown before probing again.</p>
             </div>
         </div>
 

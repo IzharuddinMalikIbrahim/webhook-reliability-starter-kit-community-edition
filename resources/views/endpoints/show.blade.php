@@ -131,23 +131,11 @@ hash_equals($expected, $digest);</code></pre>
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-base font-semibold text-white">Reliability controls</h2>
-                <p class="mt-0.5 text-xs text-slate-500">Queue isolation, rate limits, circuit breaker, and event ordering for this destination.</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset {{ $endpoint->circuit_state->badgeClasses() }}">
-                    <span class="size-1.5 rounded-full {{ $endpoint->circuit_state->dotClasses() }}"></span>
-                    Circuit {{ strtolower($endpoint->circuit_state->label()) }}
-                </span>
-                @if ($endpoint->circuit_state !== \App\Enums\CircuitState::Closed || $endpoint->consecutive_failures > 0)
-                    <form method="POST" action="{{ route('endpoints.circuit.reset', $endpoint) }}">
-                        @csrf
-                        <button type="submit" class="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-200">Reset circuit</button>
-                    </form>
-                @endif
+                <p class="mt-0.5 text-xs text-slate-500">Queue isolation, rate limits, and event ordering for this destination.</p>
             </div>
         </div>
 
-        <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div class="rounded-xl border border-white/5 bg-white/[0.02] p-4">
                 <p class="text-[10px] uppercase tracking-wider text-slate-500">Queue</p>
                 <p class="mt-1.5 font-mono text-xs text-slate-200">{{ $endpoint->queueName() }}</p>
@@ -157,17 +145,6 @@ hash_equals($expected, $digest);</code></pre>
                 <p class="text-[10px] uppercase tracking-wider text-slate-500">Rate limits</p>
                 <p class="mt-1.5 text-xs text-slate-200">{{ $endpoint->max_requests_per_second }} req/s</p>
                 <p class="mt-1 text-[11px] text-slate-500">{{ $endpoint->max_concurrent_requests }} concurrent max</p>
-            </div>
-            <div class="rounded-xl border border-white/5 bg-white/[0.02] p-4">
-                <p class="text-[10px] uppercase tracking-wider text-slate-500">Circuit breaker</p>
-                <p class="mt-1.5 text-xs text-slate-200">{{ $endpoint->consecutive_failures }}/{{ $endpoint->circuit_failure_threshold }} failures</p>
-                <p class="mt-1 text-[11px] text-slate-500">
-                    @if ($endpoint->cooldownRemainingSeconds() > 0)
-                        Cooling down for {{ $endpoint->cooldownRemainingSeconds() }}s
-                    @else
-                        {{ $endpoint->circuit_cooldown_seconds }}s cooldown
-                    @endif
-                </p>
             </div>
             <div class="rounded-xl border border-white/5 bg-white/[0.02] p-4">
                 <p class="text-[10px] uppercase tracking-wider text-slate-500">Event ordering</p>

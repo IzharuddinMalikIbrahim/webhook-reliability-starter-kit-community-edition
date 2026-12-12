@@ -6,7 +6,6 @@ use App\Http\Requests\StoreEndpointRequest;
 use App\Http\Requests\UpdateEndpointRequest;
 use App\Models\Endpoint;
 use App\Services\EndpointHealthService;
-use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -35,20 +34,6 @@ class EndpointController extends Controller
 
     public function store(StoreEndpointRequest $request): RedirectResponse
     {
-        $organization = app(TenantContext::class)->organization();
-
-        if ($organization !== null && $organization->max_endpoints !== null) {
-            $existing = Endpoint::withoutGlobalScope('project')
-                ->whereIn('project_id', $organization->projects()->pluck('id'))
-                ->count();
-
-            if ($existing >= $organization->max_endpoints) {
-                return back()
-                    ->withErrors(['name' => 'This organization reached its endpoint limit.'])
-                    ->withInput();
-            }
-        }
-
         $data = $request->validated();
         $data['secret'] = filled($data['secret'] ?? null) ? $data['secret'] : 'whsec_'.Str::random(40);
         $data['event_types'] = $this->parseEventTypes($data['event_types'] ?? null);

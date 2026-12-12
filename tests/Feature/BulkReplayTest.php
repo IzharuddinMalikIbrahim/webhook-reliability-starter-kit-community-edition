@@ -2,14 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Enums\OrganizationRole;
 use App\Models\Delivery;
 use App\Models\Endpoint;
-use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Source;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Support\DefaultTenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -75,27 +74,11 @@ class BulkReplayTest extends TestCase
         $this->assertSame(3, WebhookEvent::query()->where('replay_count', 1)->count());
     }
 
-    public function test_a_viewer_cannot_open_or_run_bulk_replay(): void
-    {
-        Queue::fake();
-
-        [$user] = $this->owner(OrganizationRole::Viewer);
-
-        $this->actingAs($user)->get(route('events.bulk-replay'))->assertForbidden();
-        $this->actingAs($user)->post(route('events.bulk-replay.store'), [])->assertForbidden();
-    }
-
     /**
      * @return array{0: User, 1: Project}
      */
-    private function owner(OrganizationRole $role = OrganizationRole::Owner): array
+    private function owner(): array
     {
-        $organization = Organization::factory()->create();
-        $project = Project::factory()->create(['organization_id' => $organization->id]);
-
-        $user = User::factory()->create();
-        $organization->members()->attach($user->id, ['role' => $role->value]);
-
-        return [$user, $project];
+        return [User::factory()->create(), DefaultTenant::project()];
     }
 }

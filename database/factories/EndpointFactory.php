@@ -32,8 +32,6 @@ class EndpointFactory extends Factory
             'queue_priority' => QueuePriority::Normal,
             'max_requests_per_second' => 10,
             'max_concurrent_requests' => 10,
-            'circuit_failure_threshold' => 5,
-            'circuit_cooldown_seconds' => 60,
             'ordering_enabled' => false,
             'ordering_key_path' => 'data.order_id',
             'is_active' => true,

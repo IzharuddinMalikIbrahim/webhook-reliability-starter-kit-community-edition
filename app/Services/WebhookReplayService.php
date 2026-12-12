@@ -15,7 +15,6 @@ class WebhookReplayService
     public function __construct(
         private readonly WebhookDeliveryService $deliveries,
         private readonly OrderingService $ordering,
-        private readonly UsageQuotaService $quota,
     ) {}
 
     /**
@@ -74,10 +73,6 @@ class WebhookReplayService
                 'replay_count' => $event->replay_count + 1,
                 'last_replayed_at' => now(),
             ])->save();
-
-            if ($event->project !== null) {
-                $this->quota->recordReplays($event->project, $dispatched);
-            }
         }
 
         return $dispatched;

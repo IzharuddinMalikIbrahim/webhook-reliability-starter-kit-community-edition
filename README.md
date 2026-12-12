@@ -1,4 +1,4 @@
-# HookRelay — Webhook Reliability Starter Kit
+# HookRelay — Webhook Reliability Starter Kit (Community Edition)
 
 A production-minded Laravel starter kit for receiving, verifying, delivering, monitoring, and replaying webhooks.
 
@@ -13,18 +13,16 @@ Bring your own provider (Stripe, Shopify, GitHub, or a custom service), create a
 - **Dead letter queue** — permanently failed events are preserved with their payload, headers, response, and error type for investigation, export, and manual or bulk retry.
 - **Webhook health dashboard** — delivery success and failure rates, average and P95/P99 latency, pending events, retry rate, queue depth, and per-endpoint health over configurable windows.
 - **Queue & worker management** — priority queues, per-endpoint queues, multiple workers, heartbeat tracking, pause/resume, global concurrency, and recovery of deliveries stranded by a worker crash.
-- **Rate limiting & circuit breaker** — per-endpoint requests-per-second and concurrency limits, automatic cool-down, and backpressure instead of overloading a failing destination.
+- **Rate limiting & backpressure** — per-endpoint requests-per-second and concurrency limits that defer excess work instead of overloading a failing destination.
 - **Event ordering** — guarantees that events sharing an order key (for example `order.created → order.paid → order.shipped`) are delivered one at a time, in received order.
 - **Request inspector** — per-attempt request headers, signed payload, response status/body/headers, duration, and network or exception stack, with sensitive values masked by default.
 - **Webhook CLI** — `webhook init`, `listen`, `test`, `replay`, `logs`, and `inspect` commands for local development and incident response.
 - **Multi-language SDKs** — ready-to-use Node.js/TypeScript, PHP/Laravel, Go, Python, and Rust receivers with signature verification, idempotency, and event handlers.
 - **Webhook simulator** — send realistic signed events through the full ingestion pipeline without connecting a real provider.
-- **Multi-tenancy & RBAC** — organizations own projects, and every source, endpoint, event, delivery, dead letter, and API key is isolated per project with Owner/Admin/Developer/Viewer roles.
 - **Bulk replay** — replay a filtered batch of events (or a hand-picked selection) to every matching active endpoint.
-- **Endpoint health scoring** — a weighted 0–100 score per endpoint from success rate, P95 latency, circuit state, dead letters, and retry pressure.
-- **Usage quotas** — per-tenant monthly event/delivery quotas plus project, member, and endpoint limits, enforced on ingest and fan-out.
-- **Alert management** — rules over failure rate, dead letters, circuits, latency, health score, and quota usage with log/webhook/Slack/email channels.
-- **OpenTelemetry** — optional OTLP/HTTP tracing across ingest, queue publish, delivery HTTP calls, and retries, with `traceparent` propagation.
+- **Endpoint health scoring** — a weighted 0–100 score per endpoint from success rate, P95 latency, dead letters, and retry pressure.
+
+> Looking for multi-tenancy, team management, RBAC, circuit breakers, OpenTelemetry export, alerting, usage quotas, or API keys? Those are part of the commercial editions and are intentionally not included in the Community Edition, which runs as a single workspace.
 
 ## Stack
 
@@ -55,7 +53,7 @@ php artisan queue:work --queue=webhooks.high,webhooks.normal,webhooks.low
 php artisan schedule:work
 ```
 
-Add one `queue:work` process per concurrent worker. High-priority queues are listed first so workers drain them before normal and low traffic. The scheduler runs retry recovery (`webhooks:process-due`) and stale-delivery recovery (`webhooks:recover-stale`) every minute.
+Add one `queue:work` process per concurrent worker. High-priority queues are listed first so workers drain them before normal and low traffic. The scheduler runs retry recovery (`webhooks:process-due`), stale-delivery recovery (`webhooks:recover-stale`), and endpoint health scoring (`webhooks:score-endpoints`).
 
 Open the app and sign in with the seeded demo account:
 
@@ -64,7 +62,7 @@ Email:    demo@hookrelay.test
 Password: password
 ```
 
-The seeder creates two organizations with their own projects. The primary **Acme Commerce → Production** project has three sources, three endpoints, 30 events over the last seven days with mixed delivery outcomes, dead-letter entries, worker heartbeats, a coherent ordered event chain, sample API keys, alert rules and a log channel, usage counters, and computed endpoint health scores. A secondary **Globex Labs → Sandbox** project holds an isolated source, endpoint, and event to demonstrate tenant isolation. The demo operator is an Owner of Acme; `viewer@hookrelay.test` (password `password`) is a Viewer in Globex.
+The seeder provisions a single demo workspace with one project (**Production**) that holds three sources, three endpoints, 30 events over the last seven days with mixed delivery outcomes, dead-letter entries, worker heartbeats, a coherent ordered event chain, and computed endpoint health scores.
 
 ## How it works
 
@@ -183,8 +181,8 @@ The **Health** page reports on a configurable window (`1h`, `24h`, `7d`, `30d`) 
 - Average response time plus P95 and P99 attempt latency.
 - Pending deliveries, in-flight deliveries, pending events, and queue depth.
 - Retry rate (deliveries that needed more than one attempt).
-- Workers online and open circuit breakers.
-- A 12-bucket success/failure timeline and a per-endpoint health table with success rate, average/P95 latency, queue, circuit state, and remaining cool-down.
+- Workers online.
+- A 12-bucket success/failure timeline and a per-endpoint health table with success rate, average/P95 latency, queue, and health score.
 
 Metrics are computed by `HealthMetricsService`; percentiles are calculated from stored `delivery_attempts.duration_ms` values, so the dashboard reflects real outbound HTTP latency.
 
@@ -212,25 +210,19 @@ Workers record a heartbeat on every processed delivery (`queue_worker_heartbeats
 php artisan webhooks:process-due --limit=100
 php artisan webhooks:recover-stale --limit=100
 php artisan webhooks:score-endpoints --window=24h
-php artisan webhooks:evaluate-alerts
 ```
 
-## Rate limiting & circuit breaker
+## Rate limiting & backpressure
 
 Each endpoint carries its own reliability policy:
 
 - **Max requests/second** — enforced with Laravel's atomic rate limiter per endpoint.
 - **Max concurrent requests** — deliveries that would exceed the in-flight limit are deferred.
-- **Circuit breaker** — after `circuit_failure_threshold` consecutive failures the circuit opens for `circuit_cooldown_seconds`. Further deliveries are deferred without calling the endpoint. When the cool-down expires the next probe runs in half-open state; a success closes the circuit and resets the failure count, a failure re-opens it.
 - **Backpressure** — deferred deliveries increment `deferral_count`, set a future `next_attempt_at`, and are rescheduled for `WEBHOOK_BACKPRESSURE_DELAY` seconds later.
-
-Circuit state is visible on the endpoint list, endpoint detail page, and health dashboard. Use **Reset circuit** on an endpoint to close it and clear the failure count immediately.
 
 ```env
 WEBHOOK_MAX_REQUESTS_PER_SECOND=10
 WEBHOOK_MAX_CONCURRENT_REQUESTS=10
-WEBHOOK_CIRCUIT_FAILURE_THRESHOLD=5
-WEBHOOK_CIRCUIT_COOLDOWN=60
 WEBHOOK_MAX_CONCURRENT_DELIVERIES=25
 WEBHOOK_BACKPRESSURE_DELAY=5
 WEBHOOK_STALE_DELIVERY_SECONDS=300
@@ -374,63 +366,26 @@ You can supply only the data fields; the simulator builds the `event`, `type`, `
 
 Simulated events are stored with `webhook_events.is_simulated = true`, shown with a **Simulated** badge in the event log and event detail page, and marked `[simulated]` by the CLI.
 
-## Multi-tenancy & RBAC
+## Workspace & projects
 
-Data is isolated by organization and project:
+The Community Edition runs as a **single workspace** with **one project**. Every source, endpoint, event, delivery, delivery attempt, and dead letter belongs to that project.
 
 ```
-Organization
-  ├── Project A
-  │     ├── Endpoints
-  │     ├── Sources
-  │     └── Events & deliveries
-  └── Project B
-        ├── Endpoints
+Workspace
+  └── Production
         ├── Sources
+        ├── Endpoints
         └── Events & deliveries
 ```
 
-Every source, endpoint, event, delivery, delivery attempt, and dead letter belongs to a project. The active project is resolved per request and stored in the session, so a user only ever sees the data of the project they are working in. Inbound webhooks keep the existing `POST /api/webhooks/{source-slug}` URL, and fan-out is scoped to the source's own project, so an event can never create deliveries for another tenant's endpoints.
-
-### Roles
-
-| Role | Permissions |
-| --- | --- |
-| Owner | Everything, including organization settings. |
-| Admin | Projects, members, API keys, sources, endpoints, queues, and events. |
-| Developer | View everything; manage and replay events. |
-| Viewer | Read-only. |
-
-Gates are registered from the permission enum and enforced by the `permission` middleware (for example `permission:manage-endpoints`). Read pages stay available to every role; mutations return `403` for roles that lack the permission.
-
-### Switching projects
-
-Use the organization/project switcher in the top bar. The `Organization` page (`/organization`) lets Owners and Admins:
-
-- Create and delete projects (an organization always keeps at least one project).
-- Invite existing users and change their role. The last owner cannot be demoted or removed.
-- Create and revoke organization- and project-scoped API keys. The plaintext key is shown once and only its SHA-256 hash is stored.
-
-### API keys
-
-```php
-[$apiKey, $plaintext] = ApiKey::generate($organization, $project, $user, 'CI pipeline');
-
-ApiKey::findByPlaintext($request->header('X-Api-Key')); // updates last_used_at
-$apiKey->revoke();
-```
-
-Keys are prefixed with `hrk_`, stored as a hash, and can be revoked or left to expire. They are scoped to an organization and optionally to a project.
+Every authenticated user gets full access — there are no organizations, members, roles, or API keys to manage. The active project is resolved per request by `App\Http\Middleware\ResolveTenant`, which uses `App\Support\DefaultTenant` to create and reuse the workspace and project automatically.
 
 ### How scoping works
 
-- `App\Models\Concerns\BelongsToProject` adds a `project` relation and a global scope that filters queries to the active project whenever a tenant context is present.
-- `App\Http\Middleware\ResolveTenant` resolves the current organization/project/role, shares them with views, and runs before route model binding, so cross-project URLs return `404`.
-- `App\Support\TenantContext` holds the active organization, project, and role.
-- Console commands, queue workers, and inbound webhooks run without a tenant context, so they keep operating across projects. `WebhookIngestService` and `WebhookReplayService` explicitly scope matching endpoints to the event's project.
-- `App\Support\DefaultTenant` provides a fallback organization/project for local development and tests.
-
-> In production, users must be invited to an organization. The automatic fallback membership (and the model factories that use `DefaultTenant`) only applies when `APP_ENV` is `local` or `testing`.
+- `App\Models\Concerns\BelongsToProject` adds a `project` relation and a global scope that filters queries to the active project whenever a context is present.
+- `App\Support\TenantContext` holds the active project.
+- `App\Support\DefaultTenant` provides the single workspace and project for requests, factories, and the seeder.
+- Console commands, queue workers, and inbound webhooks run without a tenant context, so they keep operating across the whole workspace. `WebhookIngestService` and `WebhookReplayService` explicitly scope matching endpoints to the event's project.
 
 ## Bulk replay
 
@@ -440,7 +395,7 @@ Open **Events → Bulk replay** to replay a batch of events:
 - The page previews the matching events (capped at `limit`, max 500).
 - Tick individual events and **Replay selected**, or leave the selection empty to replay every matching event up to the limit.
 
-Replays reuse the normal replay path: matching active endpoints get a fresh queued delivery, the event's `replay_count`/`last_replayed_at` advance, ordering chains are respected, and replay usage is counted against the tenant quota. The action requires the `replay-events` permission.
+Replays reuse the normal replay path: matching active endpoints get a fresh queued delivery, the event's `replay_count`/`last_replayed_at` advance, and ordering chains are respected.
 
 ## Endpoint health scoring
 
@@ -448,9 +403,8 @@ Each endpoint gets a weighted **0–100 health score** (and a grade of `healthy`
 
 | Factor | Weight | Basis |
 | --- | --- | --- |
-| Success rate | 45 | Succeeded ÷ finished deliveries in the window. |
-| Latency | 20 | P95 attempt duration versus `WEBHOOK_HEALTH_LATENCY_TARGET` / `_CEILING`. |
-| Circuit | 15 | Closed 100, half-open 50, open 0. |
+| Success rate | 55 | Succeeded ÷ finished deliveries in the window. |
+| Latency | 25 | P95 attempt duration versus `WEBHOOK_HEALTH_LATENCY_TARGET` / `_CEILING`. |
 | Dead letters | 10 | Open dead letters for the endpoint (−20 each). |
 | Retries | 10 | 100 − retry rate. |
 
@@ -460,139 +414,29 @@ Scores appear on the endpoint list, endpoint detail page, and health dashboard. 
 php artisan webhooks:score-endpoints --window=24h
 ```
 
-## Usage quotas
-
-Tenants can cap usage per calendar month and limit structure size. `null` means unlimited.
-
-| Column (organizations) | Meaning |
-| --- | --- |
-| `monthly_event_quota` | Accepted inbound events per month. |
-| `monthly_delivery_quota` | Outbound deliveries per month. |
-| `max_projects` / `max_members` / `max_endpoints` | Structural limits. |
-
-Usage is tracked per project and period in `usage_counters` (`events_count`, `deliveries_count`, `dlq_count`, `replay_count`). Enforcement:
-
-- Inbound webhooks over the event quota return **429** with `{"quota":"events"}`.
-- Fan-out stops creating deliveries once the delivery quota is reached (the event is still stored).
-- Creating projects, members, or endpoints over their limit returns a validation error.
-
-Owners manage quotas from the **Organization → Usage this month** panel. Percentages and warning/exceeded states are computed by `UsageQuotaService`.
-
-```env
-WEBHOOK_MONTHLY_EVENT_QUOTA=
-WEBHOOK_MONTHLY_DELIVERY_QUOTA=
-WEBHOOK_MAX_PROJECTS=
-WEBHOOK_MAX_MEMBERS=
-WEBHOOK_MAX_ENDPOINTS=
-WEBHOOK_QUOTA_WARNING_PERCENT=80
-```
-
-## Alert management
-
-The **Alerts** page manages rules and channels. Rules evaluate a metric over a window against a comparison/threshold and respect a cooldown:
-
-| Metric | Description |
-| --- | --- |
-| `failure_rate` | Failed ÷ finished deliveries (%). |
-| `failed_deliveries` | Count of failed deliveries in the window. |
-| `dlq_open` | Open dead-letter entries. |
-| `circuit_open` | Endpoints with an open circuit. |
-| `avg_latency_ms` / `p95_latency_ms` | Attempt latency. |
-| `health_score` | Lowest endpoint health score. |
-| `quota_percent` | Highest quota usage percentage. |
-
-Rules can target a single project or all projects in the organization. When a rule breaches, `AlertService` records an `alert_notifications` row and dispatches to every active channel:
-
-- **log** — writes a warning to the application log.
-- **webhook** — posts a JSON payload to a URL.
-- **slack** — posts `{ "text": ... }` to a Slack-compatible webhook.
-- **mail** — sends a plain-text email to the configured recipients.
-
-`php artisan webhooks:evaluate-alerts` runs every five minutes and can also be triggered from the page with **Evaluate now**. Use **Test** on a channel to verify delivery.
-
-```env
-WEBHOOK_ALERTS_ENABLED=true
-WEBHOOK_ALERT_COOLDOWN=30
-```
-
-## OpenTelemetry
-
-Tracing is **disabled by default**; trace and span identifiers are still generated and stored (`webhook_events.trace_id`, `deliveries.trace_id`, `delivery_attempts.trace_id`) for correlation. Enable the OTLP/HTTP exporter to ship spans to any collector:
-
-```env
-WEBHOOK_TELEMETRY_ENABLED=true
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-OTEL_SERVICE_NAME=hookrelay
-WEBHOOK_TELEMETRY_TIMEOUT=2
-```
-
-Spans are emitted for `webhook.ingest`, `webhook.queue.publish`, `webhook.delivery.http`, and retries, with attributes such as source, event id, endpoint, attempt, HTTP status, and queue name. Incoming `traceparent` headers are honoured, and outbound delivery requests carry a `traceparent` header so downstream receivers can continue the trace. Export failures are logged at debug level and never break a delivery.
-
-## Data model additions
+## Data model
 
 | Table | Purpose |
 | --- | --- |
-| `organizations` | Tenant root: name, slug, description. |
-| `projects` | Organization-scoped projects that own sources, endpoints, events, and deliveries. |
-| `organization_user` | Membership pivot with the member's role (`owner`, `admin`, `developer`, `viewer`). |
-| `api_keys` | Organization/project API keys stored as SHA-256 hashes with prefix, abilities, last-used, and revocation. |
-| `usage_counters` | Per-project, per-period event/delivery/DLQ/replay usage counters. |
-| `alert_channels` | Log, webhook, Slack, and email destinations for alert notifications. |
-| `alert_rules` | Metric, comparison, threshold, window, severity, and cooldown for each alert. |
-| `alert_notifications` | Dispatched alerts with severity, context, channel types, and delivery status. |
-| `dead_letter_entries` | Snapshot of permanently failed deliveries, including payload, headers, response, error type, and retry/resolution timestamps |
-| `queue_controls` | Paused state and concurrency for each queue, plus the `*` global row |
-| `queue_worker_heartbeats` | Worker identity, queue, jobs processed, start time, and last heartbeat |
+| `organizations` | The single workspace root used internally to own the project. |
+| `projects` | The workspace's project that owns sources, endpoints, events, and deliveries. |
+| `dead_letter_entries` | Snapshot of permanently failed deliveries, including payload, headers, response, error type, and retry/resolution timestamps. |
+| `queue_controls` | Paused state and concurrency for each queue, plus the `*` global row. |
+| `queue_worker_heartbeats` | Worker identity, queue, jobs processed, start time, and last heartbeat. |
+| `sources`, `endpoints`, `webhook_events`, `deliveries`, `delivery_attempts` | Core webhook reliability tables. |
 
-New `project_id` columns (foreign keys to `projects`):
+Key columns added on top of a plain Laravel app:
 
 ```text
-sources, endpoints, webhook_events, deliveries, delivery_attempts, dead_letter_entries
-```
-
-New `trace_id` columns (32-char trace id for OpenTelemetry correlation):
-
-```text
-webhook_events, deliveries, delivery_attempts
-```
-
-New `organizations` quota columns:
-
-```text
-monthly_event_quota, monthly_delivery_quota, max_projects, max_members, max_endpoints
-```
-
-New `endpoints` health columns:
-
-```text
-health_score, health_grade, health_scored_at
-```
-
-New `webhook_events` column:
-
-```text
-is_simulated
-```
-
-New `delivery_attempts` columns:
-
-```text
-request_body, response_headers, exception_class, error_trace
-```
-
-New endpoint columns:
-
-```text
-queue_name, queue_priority, max_requests_per_second, max_concurrent_requests,
-circuit_state, circuit_failure_threshold, circuit_cooldown_seconds,
-consecutive_failures, circuit_opened_at, cooldown_until,
-ordering_enabled, ordering_key_path
-```
-
-New delivery columns:
-
-```text
-order_key, waiting_on_delivery_id, deferral_count, last_recovered_at
+projects:               organization_id
+endpoints:              queue_name, queue_priority, max_requests_per_second,
+                        max_concurrent_requests, ordering_enabled, ordering_key_path,
+                        health_score, health_grade, health_scored_at
+webhook_events:         is_simulated
+delivery_attempts:      request_body, response_headers, exception_class, error_trace
+deliveries:             order_key, waiting_on_delivery_id, deferral_count, last_recovered_at
+sources, endpoints, webhook_events, deliveries, delivery_attempts,
+dead_letter_entries:    project_id
 ```
 
 ## Project layout
@@ -601,33 +445,24 @@ order_key, waiting_on_delivery_id, deferral_count, last_recovered_at
 | --- | --- |
 | `app/Services/SignatureService.php` | Sign/verify inbound and outbound HMAC signatures |
 | `app/Services/WebhookIngestService.php` | Idempotency, event persistence, endpoint fan-out, order-key extraction |
-| `app/Services/WebhookDeliveryService.php` | HTTP delivery, queue/rate/circuit guards, retries, attempt audit, DLQ capture, ordering release |
+| `app/Services/WebhookDeliveryService.php` | HTTP delivery, queue/rate guards, retries, attempt audit, DLQ capture, ordering release |
 | `app/Services/WebhookReplayService.php` | Event replay and delivery retry semantics |
 | `app/Services/DeadLetterService.php` | DLQ capture, requeue, and resolution |
 | `app/Services/HealthMetricsService.php` | Success rates, latency percentiles, timeline, per-endpoint health |
 | `app/Services/QueueControlService.php` | Queue pause/resume, concurrency, backpressure, worker heartbeats, stale recovery |
-| `app/Services/EndpointGuardService.php` | Per-endpoint rate limits, concurrency limits, circuit breaker state |
+| `app/Services/EndpointGuardService.php` | Per-endpoint rate limits and concurrency limits |
 | `app/Services/OrderingService.php` | Order-key extraction, chain blocking, and release |
 | `app/Services/SensitiveDataMasker.php` | Header, payload, and secret-value masking for the inspector and CLI |
 | `app/Services/WebhookSimulatorService.php` | Simulated event envelope creation and ingestion |
-| `app/Services/UsageQuotaService.php` | Per-tenant usage accounting, quota checks, and summaries |
 | `app/Services/EndpointHealthService.php` | Weighted endpoint health scoring and persistence |
-| `app/Services/AlertService.php` | Alert metric evaluation and channel dispatch |
-| `app/Support/Telemetry/Telemetry.php` | Optional OTLP/HTTP tracer (no-op when disabled) |
-| `app/Support/Telemetry/Span.php` | Span model with traceparent generation and OTLP JSON |
 | `app/Http/Controllers/BulkReplayController.php` | Filtered and selected bulk event replay |
-| `app/Http/Controllers/AlertController.php` | Alert rules, channels, test sends, and recent notifications |
 | `app/Console/Commands/ScoreEndpointHealth.php` | `webhooks:score-endpoints` scheduled health scoring |
-| `app/Console/Commands/EvaluateAlerts.php` | `webhooks:evaluate-alerts` scheduled alert evaluation |
-| `app/Models/Organization.php` | Tenant root with projects, members, and API keys |
-| `app/Models/Project.php` | Project that owns sources, endpoints, events, and deliveries |
-| `app/Models/ApiKey.php` | Hashed API keys with generation, lookup, and revocation |
+| `app/Models/Organization.php` | The single workspace root |
+| `app/Models/Project.php` | The project that owns sources, endpoints, events, and deliveries |
 | `app/Models/Concerns/BelongsToProject.php` | Project relation, creating hook, and per-project global scope |
-| `app/Support/TenantContext.php` | Active organization, project, and role |
-| `app/Support/DefaultTenant.php` | Fallback tenant for local development, tests, and factories |
-| `app/Http/Middleware/ResolveTenant.php` | Resolves and shares the active tenant before route model binding |
-| `app/Http/Middleware/EnsurePermission.php` | Enforces role permissions on routes |
-| `app/Http/Controllers/OrganizationController.php` | Organization settings: projects, members, roles, and API keys |
+| `app/Support/TenantContext.php` | Active project context |
+| `app/Support/DefaultTenant.php` | The single workspace and project used by requests, factories, and the seeder |
+| `app/Http/Middleware/ResolveTenant.php` | Resolves and shares the active project before route model binding |
 | `app/Console/WebhookCli.php` | Laravel-bootstrapped CLI implementation |
 | `bin/webhook` | Executable CLI entry point |
 | `sdk/` | Node.js/TypeScript, PHP/Laravel, Go, Python, and Rust receiver SDKs |
@@ -635,7 +470,7 @@ order_key, waiting_on_delivery_id, deferral_count, last_recovered_at
 | `app/Console/Commands/ProcessDueWebhookDeliveries.php` | Scheduled retry recovery, skips paused queues |
 | `app/Console/Commands/RecoverStaleWebhookDeliveries.php` | Scheduled recovery of deliveries stranded by worker crashes |
 | `app/Models/` | `Source`, `Endpoint`, `WebhookEvent`, `Delivery`, `DeliveryAttempt`, `DeadLetterEntry`, `QueueControl`, `QueueWorkerHeartbeat` |
-| `config/webhooks.php` | Signature tolerance, idempotency headers, retry policy, queue, rate-limit, circuit-breaker, ordering, masking, and response-body settings |
+| `config/webhooks.php` | Signature tolerance, idempotency headers, retry policy, queue, rate-limit, ordering, masking, and response-body settings |
 | `database/seeders/DemoDataSeeder.php` | Demo sources, endpoints, events, deliveries, DLQ entries, queues, workers, and ordered chain |
 
 ## Testing
@@ -649,29 +484,19 @@ The suite covers signature verification, inbound ingestion and duplicate blockin
 - Dead letter capture, filtering, detail, manual/bulk retry, resolution, and CSV export.
 - Health metrics, window filters, latency percentiles, and empty states.
 - Queue pause/resume, global concurrency, stale recovery, and paused-queue scheduling.
-- Circuit opening, half-open probing, open-circuit deferral, and manual reset.
 - Per-endpoint rate limits, endpoint/global concurrency backpressure, and queue pausing.
 - Ordered event chains, independent order keys, chain release, force release, and ordering UI state.
 - Request inspector masking, reveal mode, response/error display, and attempt selection.
 - Simulator ingestion, idempotency reuse, validation errors, and simulated-event marking.
 - CLI help, logs, inspect masking/reveal, and signed test-event delivery.
-- Project isolation: cross-project sources, endpoints, events, and deliveries are unreachable and filtered from lists.
-- Tenant switching, API key generation/lookup/revocation, and organization management.
-- RBAC: viewer, developer, and owner permissions across endpoints, sources, members, projects, and API keys, plus last-owner protection.
-- Bulk replay by selection and by filter, including permission checks.
+- Bulk replay by selection and by filter.
 - Endpoint health scoring (healthy and degraded cases) and the scoring command.
-- Usage quotas: event 429 blocking, delivery fan-out limiting, structural limits, and summaries.
-- Alert rules: breach dispatch, cooldown suppression, webhook payloads, and RBAC.
-- Telemetry: no-op default with trace ids recorded, plus OTLP export and `traceparent` propagation when enabled.
 
 ## Security notes
 
 - Source and endpoint secrets are encrypted at rest and never rendered after creation.
 - Sensitive inbound headers (`authorization`, `cookie`, `proxy-authorization`) are redacted from the stored event log.
 - The request inspector masks sensitive headers, payload keys, and secret-looking values by default; revealing them requires an explicit per-request confirmation.
-- Every tenant-scoped query is filtered to the active project, and cross-project route bindings return `404`.
-- Role permissions are enforced server-side by middleware, not just hidden in the UI.
-- Organization API keys are stored as SHA-256 hashes and shown in plaintext only once.
-- OpenTelemetry spans carry identifiers and attributes (source, event, endpoint, attempt, status), never request or response payloads.
+- Every query is filtered to the active project by a global scope.
 - Login is throttled to five attempts per minute.
 - Inbound webhooks are verified before the payload is parsed or stored.

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\CircuitState;
 use App\Enums\DeliveryStatus;
 use App\Models\DeadLetterEntry;
 use App\Models\Delivery;
@@ -64,15 +63,9 @@ class EndpointHealthService
             ),
             'latency' => $this->factor(
                 $this->latencyScore($p95),
-                (int) config('webhooks.health_scoring.weights.latency', 20),
+                (int) config('webhooks.health_scoring.weights.latency', 25),
                 'P95 latency',
                 number_format($p95).' ms',
-            ),
-            'circuit' => $this->factor(
-                $this->circuitScore($endpoint),
-                (int) config('webhooks.health_scoring.weights.circuit', 15),
-                'Circuit',
-                $endpoint->circuit_state?->value ?? 'closed',
             ),
             'dead_letters' => $this->factor(
                 max(0, 100 - ($openDeadLetters * 20)),
@@ -191,14 +184,5 @@ class EndpointHealthService
         }
 
         return (($ceiling - $p95) / ($ceiling - $target)) * 100;
-    }
-
-    private function circuitScore(Endpoint $endpoint): float
-    {
-        return match ($endpoint->circuit_state) {
-            CircuitState::Open => 0.0,
-            CircuitState::HalfOpen => 50.0,
-            default => 100.0,
-        };
     }
 }
