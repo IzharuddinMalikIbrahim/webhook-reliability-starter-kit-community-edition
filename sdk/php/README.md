@@ -1,21 +1,21 @@
-# HookRelay PHP / Laravel SDK
+# ReliaHook PHP / Laravel SDK
 
 ## Install
 
 ```bash
-composer require hookrelay/sdk-php
+composer require reliahook/sdk-php
 ```
 
-Or copy this folder into your project and add the `HookRelay\Sdk\` PSR-4 namespace.
+Or copy this folder into your project and add the `ReliaHook\Sdk\` PSR-4 namespace.
 
 ## Standalone usage
 
 ```php
-use HookRelay\Sdk\InMemoryIdempotencyStore;
-use HookRelay\Sdk\WebhookHandler;
+use ReliaHook\Sdk\InMemoryIdempotencyStore;
+use ReliaHook\Sdk\WebhookHandler;
 
 $handler = new WebhookHandler(
-    secret: $_ENV['HOOKRELAY_SECRET'],
+    secret: $_ENV['RELIAHOOK_SECRET'],
     store: new InMemoryIdempotencyStore(86400),
 );
 
@@ -44,15 +44,15 @@ echo json_encode([
 Bind the middleware dependencies (for example in `AppServiceProvider::register()`):
 
 ```php
-use HookRelay\Sdk\IdempotencyStore;
-use HookRelay\Sdk\InMemoryIdempotencyStore;
-use HookRelay\Sdk\Laravel\VerifyHookRelaySignature;
-use HookRelay\Sdk\SignatureVerifier;
+use ReliaHook\Sdk\IdempotencyStore;
+use ReliaHook\Sdk\InMemoryIdempotencyStore;
+use ReliaHook\Sdk\Laravel\VerifyReliaHookSignature;
+use ReliaHook\Sdk\SignatureVerifier;
 
 $this->app->singleton(IdempotencyStore::class, fn () => new InMemoryIdempotencyStore());
-$this->app->bind(VerifyHookRelaySignature::class, fn () => new VerifyHookRelaySignature(
+$this->app->bind(VerifyReliaHookSignature::class, fn () => new VerifyReliaHookSignature(
     new SignatureVerifier(),
-    config('services.hookrelay.secret'),
+    config('services.reliahook.secret'),
 ));
 ```
 
@@ -62,8 +62,8 @@ Register the aliases:
 // bootstrap/app.php
 ->withMiddleware(function (Middleware $middleware) {
     $middleware->alias([
-        'hookrelay.signature' => \HookRelay\Sdk\Laravel\VerifyHookRelaySignature::class,
-        'hookrelay.idempotency' => \HookRelay\Sdk\Laravel\EnsureHookRelayIdempotency::class,
+        'reliahook.signature' => \ReliaHook\Sdk\Laravel\VerifyReliaHookSignature::class,
+        'reliahook.idempotency' => \ReliaHook\Sdk\Laravel\EnsureReliaHookIdempotency::class,
     ]);
 })
 ```
@@ -71,11 +71,11 @@ Register the aliases:
 Then protect the route:
 
 ```php
-Route::post('/webhooks/hookrelay', function (Request $request) {
+Route::post('/webhooks/reliahook', function (Request $request) {
     $handler = app(WebhookHandler::class);
 
     return $handler->handle($request->getContent(), $request->headers->all());
-})->middleware(['hookrelay.signature', 'hookrelay.idempotency']);
+})->middleware(['reliahook.signature', 'reliahook.idempotency']);
 ```
 
 Use a shared `IdempotencyStore` (Redis, database) in multi-instance deployments. The in-memory store is per-process.

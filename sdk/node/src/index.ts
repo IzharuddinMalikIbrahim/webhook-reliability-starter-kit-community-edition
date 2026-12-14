@@ -34,10 +34,10 @@ export class SignatureVerificationError extends Error {
   }
 }
 
-export class HookRelayError extends Error {
+export class ReliaHookError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "HookRelayError";
+    this.name = "ReliaHookError";
   }
 }
 
@@ -308,6 +308,6 @@ function parseJson<T>(rawBody: string | Buffer): T {
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new HookRelayError("Webhook body is not valid JSON");
+    throw new ReliaHookError("Webhook body is not valid JSON");
   }
 }

@@ -1,6 +1,6 @@
 {
-  "name": "hookrelay/sdk-php",
-  "description": "PHP and Laravel receiver SDK for HookRelay webhooks",
+  "name": "reliahook/sdk-php",
+  "description": "PHP and Laravel receiver SDK for ReliaHook webhooks",
   "type": "library",
   "license": "MIT",
   "require": {
@@ -12,7 +12,7 @@
   },
   "autoload": {
     "psr-4": {
-      "HookRelay\\Sdk\\": "src/"
+      "ReliaHook\\Sdk\\": "src/"
     }
   }
 }

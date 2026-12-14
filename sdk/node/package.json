@@ -1,7 +1,7 @@
 {
-  "name": "@hookrelay/sdk",
+  "name": "@reliahook/sdk",
   "version": "1.0.0",
-  "description": "Node.js and TypeScript receiver SDK for HookRelay webhooks",
+  "description": "Node.js and TypeScript receiver SDK for ReliaHook webhooks",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

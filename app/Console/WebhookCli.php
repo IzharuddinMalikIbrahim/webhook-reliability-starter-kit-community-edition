@@ -59,7 +59,7 @@ class WebhookCli
         $source = $this->resolveSource(required: false, allowFirst: true);
 
         if ($source === null) {
-            $this->error('No sources exist yet. Create one in the HookRelay UI, then run `webhook init` again.');
+            $this->error('No sources exist yet. Create one in the ReliaHook UI, then run `webhook init` again.');
 
             return self::FAILURE;
         }
@@ -171,7 +171,7 @@ class WebhookCli
                 'HTTP_IDEMPOTENCY_KEY' => $idempotencyKey,
                 'HTTP_X_EVENT_TYPE' => $eventType,
                 'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
-                'HTTP_USER_AGENT' => 'HookRelay CLI/1.0',
+                'HTTP_USER_AGENT' => 'ReliaHook CLI/1.0',
                 'REMOTE_ADDR' => '127.0.0.1',
             ],
             $raw,
@@ -399,7 +399,7 @@ class WebhookCli
 
     private function help(): int
     {
-        $this->line('HookRelay CLI');
+        $this->line('ReliaHook CLI');
         $this->line('');
         $this->line('Usage: webhook <command> [arguments] [options]');
         $this->line('');

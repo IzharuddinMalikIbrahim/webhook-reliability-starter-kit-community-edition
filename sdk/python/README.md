@@ -1,8 +1,8 @@
-# HookRelay Python SDK
+# ReliaHook Python SDK
 
 ## Install
 
-Copy `hookrelay_sdk.py` into your project, or package it as a module.
+Copy `reliahook_sdk.py` into your project, or package it as a module.
 
 Requires Python 3.10+ and only the standard library.
 
@@ -10,7 +10,7 @@ Requires Python 3.10+ and only the standard library.
 
 ```python
 from flask import Flask
-from hookrelay_sdk import MemoryIdempotencyStore, WebhookHandler
+from reliahook_sdk import MemoryIdempotencyStore, WebhookHandler
 
 app = Flask(__name__)
 
@@ -23,7 +23,7 @@ handler.on("order.created", lambda event: print("order", event.payload))
 handler.on("payment.success", lambda event: print("payment", event.payload))
 
 app.add_url_rule(
-    "/webhooks/hookrelay",
+    "/webhooks/reliahook",
     view_func=handler.flask_view(),
     methods=["POST"],
 )
@@ -32,7 +32,7 @@ app.add_url_rule(
 ## Framework-agnostic usage
 
 ```python
-from hookrelay_sdk import SignatureError, WebhookHandler
+from reliahook_sdk import SignatureError, WebhookHandler
 
 handler = WebhookHandler(secret="whsec_your_secret")
 handler.on("order.created", lambda event: ...)

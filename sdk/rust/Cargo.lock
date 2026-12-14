@@ -3,5 +3,5 @@
 version = 3
 
 [[package]]
-name = "hookrelay-sdk"
+name = "reliahook-sdk"
 version = "1.0.0"

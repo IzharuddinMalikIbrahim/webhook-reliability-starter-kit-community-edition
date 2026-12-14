@@ -1,4 +1,4 @@
-# HookRelay Node.js / TypeScript SDK
+# ReliaHook Node.js / TypeScript SDK
 
 ## Install
 
@@ -13,10 +13,10 @@ npm run build
 
 ```ts
 import express from "express";
-import { WebhookHandler, MemoryIdempotencyStore, createExpressMiddleware } from "@hookrelay/sdk";
+import { WebhookHandler, MemoryIdempotencyStore, createExpressMiddleware } from "@reliahook/sdk";
 
 const handler = new WebhookHandler({
-  secret: process.env.HOOKRELAY_SECRET!,
+  secret: process.env.RELIAHOOK_SECRET!,
   store: new MemoryIdempotencyStore(24 * 60 * 60),
 });
 
@@ -32,7 +32,7 @@ const app = express();
 
 // Keep the raw body: signatures are computed over the exact bytes.
 app.post(
-  "/webhooks/hookrelay",
+  "/webhooks/reliahook",
   express.raw({ type: "application/json" }),
   (req, _res, next) => {
     (req as any).rawBody = req.body;
@@ -45,7 +45,7 @@ app.post(
 ## Lower-level API
 
 ```ts
-import { verifySignature, sign } from "@hookrelay/sdk";
+import { verifySignature, sign } from "@reliahook/sdk";
 
 const signature = sign(rawBody, secret);
 const valid = verifySignature(rawBody, secret, req.headers["x-webhook-signature"], 300);

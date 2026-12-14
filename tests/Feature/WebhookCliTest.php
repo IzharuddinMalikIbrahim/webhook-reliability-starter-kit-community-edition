@@ -20,7 +20,7 @@ class WebhookCliTest extends TestCase
     {
         $output = $this->runCli(['webhook', 'help']);
 
-        $this->assertStringContainsString('HookRelay CLI', $output);
+        $this->assertStringContainsString('ReliaHook CLI', $output);
 
         foreach (['init', 'listen', 'test', 'replay', 'logs', 'inspect'] as $command) {
             $this->assertStringContainsString($command, $output);

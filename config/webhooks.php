@@ -57,7 +57,7 @@ return [
     ],
 
     'delivery' => [
-        'user_agent' => 'HookRelay/1.0 (+https://hookrelay.app)',
+        'user_agent' => 'ReliaHook/1.0 (+https://reliahook.app)',
         'response_body_limit' => (int) env('WEBHOOK_RESPONSE_BODY_LIMIT', 4000),
     ],
 

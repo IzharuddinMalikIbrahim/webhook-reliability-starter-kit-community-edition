@@ -1,6 +1,6 @@
-# HookRelay SDKs
+# ReliaHook SDKs
 
-Ready-to-use receiver SDKs for the signature, idempotency, and event-handling contract used by HookRelay outbound deliveries.
+Ready-to-use receiver SDKs for the signature, idempotency, and event-handling contract used by ReliaHook outbound deliveries.
 
 | Language | Path | Runtime |
 | --- | --- | --- |

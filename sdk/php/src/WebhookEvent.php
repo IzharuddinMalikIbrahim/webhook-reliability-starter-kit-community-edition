@@ -1,6 +1,6 @@
 <?php
 
-namespace HookRelay\Sdk;
+namespace ReliaHook\Sdk;
 
 final readonly class WebhookEvent
 {

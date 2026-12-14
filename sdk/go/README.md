@@ -1,9 +1,9 @@
-# HookRelay Go SDK
+# ReliaHook Go SDK
 
 ## Install
 
 ```bash
-go get github.com/hookrelay/sdk-go
+go get github.com/reliahook/sdk-go
 ```
 
 ## Usage
@@ -16,27 +16,27 @@ import (
 	"net/http"
 	"time"
 
-	hookrelay "github.com/hookrelay/sdk-go"
+	reliahook "github.com/reliahook/sdk-go"
 )
 
 func main() {
-	handler := hookrelay.NewHandler(
+	handler := reliahook.NewHandler(
 		"whsec_your_secret",
-		hookrelay.NewMemoryIdempotencyStore(24*time.Hour),
+		reliahook.NewMemoryIdempotencyStore(24*time.Hour),
 	)
 
-	handler.On("order.created", func(event hookrelay.Event) error {
+	handler.On("order.created", func(event reliahook.Event) error {
 		log.Printf("order.created: %v", event.Payload)
 		return nil
 	})
 
-	handler.On("payment.success", func(event hookrelay.Event) error {
+	handler.On("payment.success", func(event reliahook.Event) error {
 		log.Printf("payment.success: %v", event.Payload)
 		return nil
 	})
 
 	mux := http.NewServeMux()
-	mux.Handle("/webhooks/hookrelay", handler.Middleware(nil))
+	mux.Handle("/webhooks/reliahook", handler.Middleware(nil))
 
 	log.Fatal(http.ListenAndServe(":8080", mux))
 }
@@ -52,8 +52,8 @@ func main() {
 ## Lower-level API
 
 ```go
-err := hookrelay.VerifySignature(rawBody, secret, signature, 300*time.Second, time.Now())
-signature := hookrelay.Sign(rawBody, secret, time.Now().Unix())
+err := reliahook.VerifySignature(rawBody, secret, signature, 300*time.Second, time.Now())
+signature := reliahook.Sign(rawBody, secret, time.Now().Unix())
 ```
 
 Implement `IdempotencyStore` with Redis, Postgres, or another shared store for multi-instance deployments.

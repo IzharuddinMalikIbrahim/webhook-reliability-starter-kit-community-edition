@@ -1,14 +1,14 @@
 <?php
 
-namespace HookRelay\Sdk\Laravel;
+namespace ReliaHook\Sdk\Laravel;
 
 use Closure;
-use HookRelay\Sdk\IdempotencyStore;
-use HookRelay\Sdk\WebhookHandler;
+use ReliaHook\Sdk\IdempotencyStore;
+use ReliaHook\Sdk\WebhookHandler;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-class EnsureHookRelayIdempotency
+class EnsureReliaHookIdempotency
 {
     public function __construct(
         private readonly IdempotencyStore $store,

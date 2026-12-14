@@ -46,7 +46,7 @@ class SourceTestEventController extends Controller
             [
                 'content-type' => 'application/json',
                 'x-event-type' => $validated['event_type'],
-                'user-agent' => 'HookRelay Test Console',
+                'user-agent' => 'ReliaHook Test Console',
             ],
             $signature,
             $request->ip(),

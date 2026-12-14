@@ -1,4 +1,4 @@
-package hookrelay
+package reliahook
 
 import (
 	"crypto/sha256"

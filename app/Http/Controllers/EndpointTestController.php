@@ -31,7 +31,7 @@ class EndpointTestController extends Controller
                 'type' => 'ping',
                 'created_at' => now()->toIso8601String(),
                 'data' => [
-                    'message' => 'Test delivery from HookRelay',
+                    'message' => 'Test delivery from ReliaHook',
                     'endpoint' => $endpoint->name,
                 ],
             ],

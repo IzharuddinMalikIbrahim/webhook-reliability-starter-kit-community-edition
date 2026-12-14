@@ -114,7 +114,7 @@ class DeadLetterController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $filename = 'hookrelay-dead-letters-'.now()->format('Ymd-His').'.csv';
+        $filename = 'reliahook-dead-letters-'.now()->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($request): void {
             $output = fopen('php://output', 'w');

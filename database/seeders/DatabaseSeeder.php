@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
     {
         User::factory()->create([
             'name' => 'Demo Operator',
-            'email' => 'demo@hookrelay.test',
+            'email' => 'demo@reliahook.test',
         ]);
 
         $this->call(DemoDataSeeder::class);

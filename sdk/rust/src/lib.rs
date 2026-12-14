@@ -1,6 +1,6 @@
-//! HookRelay receiver SDK.
+//! ReliaHook receiver SDK.
 //!
-//! Signature verification, idempotency, and event dispatch for HookRelay
+//! Signature verification, idempotency, and event dispatch for ReliaHook
 //! outbound webhook deliveries.
 //!
 //! The crate is dependency-free and uses only the Rust standard library.

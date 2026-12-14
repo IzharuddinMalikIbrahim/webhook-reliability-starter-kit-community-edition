@@ -1,6 +1,6 @@
-# HookRelay Rust SDK
+# ReliaHook Rust SDK
 
-A dependency-free receiver SDK for HookRelay webhooks.
+A dependency-free receiver SDK for ReliaHook webhooks.
 
 ## Install
 
@@ -8,7 +8,7 @@ Add the crate to `Cargo.toml`:
 
 ```toml
 [dependencies]
-hookrelay-sdk = { path = "path/to/sdk/rust" }
+reliahook-sdk = { path = "path/to/sdk/rust" }
 ```
 
 or publish it from this folder with `cargo publish`.
@@ -17,7 +17,7 @@ or publish it from this folder with `cargo publish`.
 
 ```rust
 use std::collections::HashMap;
-use hookrelay_sdk::{MemoryIdempotencyStore, WebhookHandler};
+use reliahook_sdk::{MemoryIdempotencyStore, WebhookHandler};
 
 let handler = WebhookHandler::new(
     "whsec_your_secret",
@@ -48,7 +48,7 @@ match handler.handle(&raw_body, &headers) {
 ## Lower-level API
 
 ```rust
-use hookrelay_sdk::{sign, verify_signature};
+use reliahook_sdk::{sign, verify_signature};
 
 let signature = sign(raw_body, secret, timestamp);
 verify_signature(raw_body, secret, Some(&signature), 300, now)?;

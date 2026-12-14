@@ -1,6 +1,6 @@
-"""HookRelay Python receiver SDK.
+"""ReliaHook Python receiver SDK.
 
-Signature verification, idempotency, and event dispatch for HookRelay
+Signature verification, idempotency, and event dispatch for ReliaHook
 outbound webhook deliveries.
 """
 
@@ -159,7 +159,7 @@ Handler = Callable[[WebhookEvent], Any]
 
 
 class WebhookHandler:
-    """Verify, deduplicate, parse, and dispatch HookRelay webhooks."""
+    """Verify, deduplicate, parse, and dispatch ReliaHook webhooks."""
 
     def __init__(
         self,

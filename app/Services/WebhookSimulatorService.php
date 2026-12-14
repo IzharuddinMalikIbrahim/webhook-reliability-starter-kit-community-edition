@@ -41,8 +41,8 @@ class WebhookSimulatorService
             'content-type' => 'application/json',
             'idempotency-key' => $eventId,
             'x-event-type' => $eventType,
-            'x-hookrelay-simulated' => '1',
-            'user-agent' => 'HookRelay-Simulator/1.0',
+            'x-reliahook-simulated' => '1',
+            'user-agent' => 'ReliaHook-Simulator/1.0',
         ];
 
         return $this->ingest->ingest(

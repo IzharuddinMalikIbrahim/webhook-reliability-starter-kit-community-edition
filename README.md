@@ -1,8 +1,10 @@
-# HookRelay — Webhook Reliability Starter Kit (Community Edition)
+# ReliaHook — Webhook Reliability Starter Kit (Community Edition)
 
-A production-minded Laravel starter kit for receiving, verifying, delivering, monitoring, and replaying webhooks.
+**Reliable webhooks. Built for production.**
 
-Bring your own provider (Stripe, Shopify, GitHub, or a custom service), create a source, and HookRelay handles the reliability layer:
+A production-minded Laravel starter kit for receiving, verifying, delivering, monitoring, and replaying webhooks. Secure. Deliver. Recover.
+
+Bring your own provider (Stripe, Shopify, GitHub, or a custom service), create a source, and ReliaHook handles the reliability layer:
 
 - **Signature verification** — HMAC SHA-256 with timestamp tolerance to block tampering and replay attacks.
 - **Idempotency** — a stable key per source prevents duplicate processing, even under concurrent requests.
@@ -23,6 +25,36 @@ Bring your own provider (Stripe, Shopify, GitHub, or a custom service), create a
 - **Endpoint health scoring** — a weighted 0–100 score per endpoint from success rate, P95 latency, dead letters, and retry pressure.
 
 > Looking for multi-tenancy, team management, RBAC, circuit breakers, OpenTelemetry export, alerting, usage quotas, or API keys? Those are part of the commercial editions and are intentionally not included in the Community Edition, which runs as a single workspace.
+
+## Brand & design system
+
+**Taglines**
+
+- Primary — *Reliable webhooks. Built for production.*
+- Secondary — *Secure. Deliver. Recover.*
+
+**Color palette**
+
+| Token | Name | Hex | Usage |
+| --- | --- | --- | --- |
+| `midnight` | Midnight Navy | `#080D1C` | App background, deep surfaces |
+| `enterprise` | Enterprise Blue | `#315EF3` | Primary actions, active states, links |
+| `signal` | Signal Violet | `#6659E8` | Gradient partner, accent text on dark |
+| `steel` | Slate Gray | `#94A3B8` | Secondary text, borders, muted UI |
+| `cloud` | Cloud White | `#F8FAFC` | Headings and primary text on dark |
+| `success` | Success Green | `#10B981` | Success states, healthy signals |
+
+The palette is registered as Tailwind v4 theme tokens in `resources/css/app.css`, so utilities like `bg-midnight`, `text-enterprise`, and `ring-signal` are available everywhere.
+
+**Typography**
+
+| Role | Family | Weights |
+| --- | --- | --- |
+| Headings | [Manrope](https://fonts.google.com/specimen/Manrope) | 500–800 |
+| Body | [Inter](https://fonts.google.com/specimen/Inter) | 400–600 |
+| Code | [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) | 400–500 |
+
+Fonts are loaded from Google Fonts in the app and guest layouts and wired into Tailwind as `font-heading`, `font-sans`, and `font-mono`.
 
 ## Stack
 
@@ -58,7 +90,7 @@ Add one `queue:work` process per concurrent worker. High-priority queues are lis
 Open the app and sign in with the seeded demo account:
 
 ```
-Email:    demo@hookrelay.test
+Email:    demo@reliahook.test
 Password: password
 ```
 
@@ -281,7 +313,7 @@ app(SensitiveDataMasker::class)->maskText($errorMessage);
 
 ```bash
 # Optional: expose the exact `webhook ...` command names in your shell
-alias webhook='php /path/to/hookrelay/bin/webhook'
+alias webhook='php /path/to/reliahook/bin/webhook'
 ```
 
 ```bash
@@ -329,21 +361,21 @@ Every SDK implements the same contract:
 
 ```ts
 // Node.js / TypeScript
-const handler = new WebhookHandler({ secret: process.env.HOOKRELAY_SECRET! })
+const handler = new WebhookHandler({ secret: process.env.RELIAHOOK_SECRET! })
   .on("order.created", async (event) => {
     console.log(event.payload);
   });
 
-app.post("/webhooks/hookrelay", express.raw({ type: "application/json" }), createExpressMiddleware(handler));
+app.post("/webhooks/reliahook", express.raw({ type: "application/json" }), createExpressMiddleware(handler));
 ```
 
 ```php
 // PHP / Laravel
-$handler = new WebhookHandler(secret: config('services.hookrelay.secret'), store: $store);
+$handler = new WebhookHandler(secret: config('services.reliahook.secret'), store: $store);
 $handler->on('order.created', fn ($event) => /* ... */);
 
-Route::post('/webhooks/hookrelay', fn (Request $request) => $handler->handle($request->getContent(), $request->headers->all()))
-    ->middleware(['hookrelay.signature', 'hookrelay.idempotency']);
+Route::post('/webhooks/reliahook', fn (Request $request) => $handler->handle($request->getContent(), $request->headers->all()))
+    ->middleware(['reliahook.signature', 'reliahook.idempotency']);
 ```
 
 All signatures use `HMAC-SHA256(secret, "<timestamp>.<raw-body>")`, so receivers must verify the raw request bytes before JSON parsing. See each SDK's `README.md` for install and framework examples.
@@ -465,6 +497,7 @@ dead_letter_entries:    project_id
 | `app/Http/Middleware/ResolveTenant.php` | Resolves and shares the active project before route model binding |
 | `app/Console/WebhookCli.php` | Laravel-bootstrapped CLI implementation |
 | `bin/webhook` | Executable CLI entry point |
+| `resources/css/app.css` | Tailwind theme: brand palette and font families |
 | `sdk/` | Node.js/TypeScript, PHP/Laravel, Go, Python, and Rust receiver SDKs |
 | `app/Jobs/DeliverWebhook.php` | Queued delivery job with per-endpoint queue and worker heartbeat |
 | `app/Console/Commands/ProcessDueWebhookDeliveries.php` | Scheduled retry recovery, skips paused queues |

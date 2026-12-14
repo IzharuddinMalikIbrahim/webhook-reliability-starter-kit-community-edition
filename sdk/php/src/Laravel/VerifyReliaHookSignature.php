@@ -1,13 +1,13 @@
 <?php
 
-namespace HookRelay\Sdk\Laravel;
+namespace ReliaHook\Sdk\Laravel;
 
 use Closure;
-use HookRelay\Sdk\SignatureVerifier;
+use ReliaHook\Sdk\SignatureVerifier;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-class VerifyHookRelaySignature
+class VerifyReliaHookSignature
 {
     public function __construct(
         private readonly SignatureVerifier $verifier,

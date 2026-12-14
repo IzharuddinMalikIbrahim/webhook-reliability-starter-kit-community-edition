@@ -28,7 +28,7 @@ class DemoDataSeeder extends Seeder
         [$organization, $project] = DefaultTenant::ensure();
 
         $organization->forceFill([
-            'name' => 'HookRelay Demo',
+            'name' => 'ReliaHook Demo',
             'description' => 'Demo workspace with production-shaped webhook traffic.',
         ])->save();
 
@@ -152,7 +152,7 @@ class DemoDataSeeder extends Seeder
                 'headers' => [
                     'content-type' => 'application/json',
                     'x-event-type' => $type,
-                    'user-agent' => 'Stripe/1.0 HookRelay-Demo',
+                    'user-agent' => 'Stripe/1.0 ReliaHook-Demo',
                 ],
                 'signature' => 't='.$receivedAt->timestamp.',v1='.hash('sha256', $id),
                 'signature_valid' => true,
@@ -277,7 +277,7 @@ class DemoDataSeeder extends Seeder
                 'headers' => [
                     'content-type' => 'application/json',
                     'x-event-type' => $type,
-                    'user-agent' => 'Shopify/1.0 HookRelay-Demo',
+                    'user-agent' => 'Shopify/1.0 ReliaHook-Demo',
                 ],
                 'signature' => 't='.$receivedAt->timestamp.',v1='.hash('sha256', $id),
                 'signature_valid' => true,

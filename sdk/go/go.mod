@@ -1,3 +1,3 @@
-module github.com/hookrelay/sdk-go
+module github.com/reliahook/sdk-go
 
 go 1.22
